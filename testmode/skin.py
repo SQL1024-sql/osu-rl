@@ -11,7 +11,7 @@ Test mode builds it and plays with it by default. To use it yourself, open the .
 "osu-rl student" in the skin settings.
 
 The study's real-game students were fine-tuned with a skin like this one whose digits came from another author's skin;
-here the digits are drawn with OpenCV's Hershey font at the same size, weight and brightness.
+here the digits are drawn from lines and arcs (GLYPHS) at the same size, weight and brightness.
 """
 import argparse
 import io

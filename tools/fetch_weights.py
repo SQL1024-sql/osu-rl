@@ -31,9 +31,9 @@ def main():
     args = p.parse_args()
     from huggingface_hub import snapshot_download
 
-    # the Hub repo's own README (the model card) and .gitattributes must not land on this repo's
+    # the Hub repo's own README (the model card) and .gitattributes must not land on this repo's, nor its demo video
     path = snapshot_download(args.repo, revision=args.revision, local_dir=ROOT, allow_patterns=PATTERNS[args.only],
-                             ignore_patterns=["README.md", ".gitattributes", ".cache/**"])
+                             ignore_patterns=["README.md", ".gitattributes", ".cache/**", "media/**"])
     print(f"weights in {path}")
 
 

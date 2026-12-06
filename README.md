@@ -25,6 +25,10 @@ English · [繁體中文](README.zh-TW.md)
 
 ## See it play
 
+The strongest student playing Levitator [Extreme] (8.36★, 242 BPM) in osu!lazer, from the screen alone. It never trained on this map, and scored 98.92% in this play. The full play is [here](https://huggingface.co/SQL1024/osu-rl/blob/main/media/levitator-realgame.mp4):
+
+![The vision student playing Levitator Extreme in osu!lazer from the screen alone](docs/realgame.gif)
+
 The teacher playing Renatus [Insane] in the simulator (left), next to the frame the vision student is given at the same moment (right):
 
 ![The RL teacher playing in the simulator, next to the frame the vision student is given](docs/demo.gif)
