@@ -36,7 +36,7 @@ BLANK = [
     "scorebar-bg", "scorebar-colour", "scorebar-ki", "scorebar-kidanger", "scorebar-kidanger2", "scorebar-marker",
     "comboburst", "count1", "count2", "count3", "go", "ready", "play-warningarrow", "section-pass", "section-fail",
     "sliderpoint10", "sliderpoint30", "spinner-glow", "spinner-middle", "spinner-middle2", "spinner-top",
-    "spinner-clear", "spinner-spin",
+    "spinner-clear", "spinner-spin", "star2", "play-unranked",
 ]  # no spinner-background / spinner-circle: with either, lazer draws the old-style spinner (4 spinner misses in a map)
 # combo digits (default-0..9, @1x): a DIGIT_SIDE px square with the digit drawn in the middle from lines and arcs
 # (GLYPHS), its centre line inside DIGIT_BOX (left, top, width, height in px), strokes DIGIT_STROKE px wide with soft
