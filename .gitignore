@@ -13,7 +13,7 @@ maps/
 data/
 
 # state/watch.py output (replays + a copy of the .osz)
-replays/
+/replays/
 
 # model weights live on the Hugging Face Hub: python -m tools.fetch_weights puts them back in place
 *.pt
