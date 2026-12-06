@@ -32,6 +32,33 @@ The rest comes from lazer updating the game at uneven times between two replay f
 
 Each one is written up in the [research log](RESEARCH.md) (Exp 003–005, in Traditional Chinese).
 
+## What the vision renderer imitates
+
+The student's frames come from [`vision/render.py`](../vision/render.py) (CPU) and [`vision/gpu_render.py`](../vision/gpu_render.py) (GPU, same parameters), not from the game. They imitate one particular osu!lazer screen, the one the student later played on in the real game. Its frames only transfer to lazer if the game shows the same thing, so these are assumptions the renderer makes, not options.
+
+**Game settings** (lazer's `game.ini` and `framework.ini`):
+
+| Setting | Value | Why |
+|---|---|---|
+| Background dim / blur (`DimLevel`, `BlurLevel`) | 100% / 100% | the renderer draws on pure black |
+| Lighten during breaks (`LightenDuringBreaks`) | off | the background would flash grey between sections |
+| Storyboard (`ShowStoryboard`) | off | the renderer draws hit objects only |
+| Hit lighting (`HitLighting`) | off | no glow when an object is hit |
+| Beatmap skins and colours (`BeatmapSkins`, `BeatmapColours`) | off | every map looks the same, whatever its mapper chose |
+| Leaderboard, health bar, star fountains | off | nothing but the playfield on screen |
+| Window mode | borderless | the frame is the 4:3 middle of a 16:9 screen |
+
+**Skin.** A plain skin whose brightnesses are the renderer's (fractions of white on black, `FILL`, `RIM`, … in `render.py`; fitted to 14 lazer screenshots):
+
+- hit circles: dark grey fill (0.15) with a white rim (0.95, 12% of the radius wide). The renderer puts a small dot (0.6) in the middle where the combo number would be; the skin in the game showed the digits at the same brightness;
+- approach circles: grey rings (0.4, 10% of the radius wide);
+- sliders: a nearly black body (0.05) with a light border (0.85); the ball looks like a hit circle;
+- spinners: a grey ring (0.5);
+- the cursor: a small dot. The renderer does not draw it; the student gets the cursor's position as a separate input;
+- nothing else on the playfield: no judgements, follow points, reverse arrows, slider ticks, follow circle or cursor trail; hit objects vanish within 60 ms of being hit.
+
+The playfield fills 80% of the screen's height and sits 8 osu! pixels lower than centre, as in lazer. A frame is 160×120 grayscale and spans 640×480 osu! pixels (0.25 frame pixels per osu! pixel); with `--fovea`, a sharper close-up around the cursor (0.75 frame pixels per osu! pixel) is added. The skin file used in the study is not included: it was derived from another author's skin.
+
 ## The teacher
 
 PPO ([Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3)), trained by [`state/train.py`](../state/train.py).
