@@ -1,14 +1,33 @@
+> [!IMPORTANT]
+> **研究用程式。** 這裡的程式都在模擬器裡打，不會送出任何成績。不要在官方 osu! 伺服器用 bot：這違反規則，對其他玩家也不公平。在真實遊戲裡打的程式沒有公開。
+
+![osu-rl：RL 老師讀譜面，視覺學生只看畫面學會打 osu!](docs/banner.png)
+
 # osu-rl
 
 **教神經網路只看畫面打 osu!：先訓練一個讀譜面的 RL 老師，再讓一個只看螢幕的學生向它學。**
 
-[English](README.md) · 繁體中文
+<p>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="PyTorch" src="https://img.shields.io/badge/Vision-PyTorch-EE4C2C?logo=pytorch&logoColor=white">
+  <img alt="Stable-Baselines3 PPO" src="https://img.shields.io/badge/RL-Stable--Baselines3%20PPO-5A67D8">
+  <img alt="Gymnasium" src="https://img.shields.io/badge/Env-Gymnasium-0081A5">
+  <img alt="Checked against osu!lazer" src="https://img.shields.io/badge/osu!lazer-99.95%25%20match-FF66AA">
+  <a href="https://huggingface.co/SQL1024/osu-rl"><img alt="Weights on Hugging Face" src="https://img.shields.io/badge/Weights-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-22C55E"></a>
+</p>
 
-![RL 老師在模擬器裡打譜，旁邊是同一刻學生拿到的畫面](docs/demo.gif)
+[English](README.md) · 繁體中文
 
 - **跟真實遊戲一致的模擬器。** 用 Python 照 osu!lazer 的判定規則重寫，再交給 lazer 本身重新判定：82,149 個判定裡 **99.95%** 完全一致。
 - **讀譜面的 RL 老師。** PPO，用隨機譜和真實譜訓練，在 26 張沒看過的 ranked 譜上 **99.0%**（12 張 FC、6 張 SS），另外 60 張 **99.4%**。
 - **只看畫面的學生。** 卷積網路只拿 160×120 的灰階畫面，用 DAgger 模仿老師。經過真實遊戲裡的自我訓練迴圈之後，在 14 首沒練過的 6.5–8.9★ 譜上平均 **99.10%**，跟老師（99.05%）打平。
+
+## 實際打譜
+
+老師在模擬器裡打 Renatus [Insane]（左），右邊是同一刻學生拿到的畫面：
+
+![RL 老師在模擬器裡打譜，旁邊是同一刻學生拿到的畫面](docs/demo.gif)
 
 ## 做法
 
@@ -70,7 +89,7 @@ python -m state.play path/to/map.osu --out replay.osr
 | [`core/`](core/) | `.osu` 解析、slider 路徑、stacking、隨機譜；`.osr` 寫入 |
 | [`state/`](state/) | 老師：模擬器環境、PPO 訓練、挑 checkpoint、評估、lazer 驗證 |
 | [`vision/`](vision/) | 學生：CPU / GPU 畫面繪製、DAgger 訓練 |
-| [`tools/`](tools/) | 收集譜面、下載權重、示範 GIF、訓練曲線、實驗排程 |
+| [`tools/`](tools/) | 收集譜面、下載權重、橫幅和示範 GIF、訓練曲線、實驗排程 |
 | [`experiments/`](experiments/) | 每個假設一個設定檔，任何 seed 都能重跑 |
 | [`results/`](results/README.md) | 每次訓練的設定、測試結果、訓練曲線、lazer 判定過的 replay |
 | [`lazer/`](lazer/) | 放進 ppy/osu 的 headless 測試，和遊戲內的「RL Bot」mod |

@@ -1,14 +1,33 @@
+> [!IMPORTANT]
+> **Research code.** Everything here plays inside a simulator and submits no scores. Never use a bot on the official osu! servers: it breaks the rules and is unfair to other players. The code that played the real game is not published.
+
+![osu-rl: an RL teacher reads the beatmap, a vision student learns to play osu! from the screen alone](docs/banner.png)
+
 # osu-rl
 
 **Teaching a neural network to play osu! from pixels: first an RL teacher that reads the beatmap, then a vision-only student that learns to play from the screen alone.**
 
-English · [繁體中文](README.zh-TW.md)
+<p>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="PyTorch" src="https://img.shields.io/badge/Vision-PyTorch-EE4C2C?logo=pytorch&logoColor=white">
+  <img alt="Stable-Baselines3 PPO" src="https://img.shields.io/badge/RL-Stable--Baselines3%20PPO-5A67D8">
+  <img alt="Gymnasium" src="https://img.shields.io/badge/Env-Gymnasium-0081A5">
+  <img alt="Checked against osu!lazer" src="https://img.shields.io/badge/osu!lazer-99.95%25%20match-FF66AA">
+  <a href="https://huggingface.co/SQL1024/osu-rl"><img alt="Weights on Hugging Face" src="https://img.shields.io/badge/Weights-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-22C55E"></a>
+</p>
 
-![The RL teacher playing in the simulator, next to the frame the vision student is given](docs/demo.gif)
+English · [繁體中文](README.zh-TW.md)
 
 - **A simulator that matches the real game.** osu!lazer's judgement rules are re-implemented in Python and checked against lazer itself: re-judged replays agree on **99.95%** of 82,149 judgements.
 - **An RL teacher that reads the beatmap.** PPO, trained on random and real maps, scores **99.0%** accuracy on 26 unseen ranked maps (12 full combos, 6 SS) and **99.4%** on 60 more.
 - **A student that only sees the screen.** A CNN gets a 160×120 grayscale frame and imitates the teacher with DAgger. After a self-training loop in the real game, it averaged **99.10%** on 14 unseen 6.5–8.9★ maps, level with its teacher (99.05%).
+
+## See it play
+
+The teacher playing Renatus [Insane] in the simulator (left), next to the frame the vision student is given at the same moment (right):
+
+![The RL teacher playing in the simulator, next to the frame the vision student is given](docs/demo.gif)
 
 ## How it works
 
@@ -70,7 +89,7 @@ Training, evaluation, the vision student and checking the simulator against laze
 | [`core/`](core/) | `.osu` parsing, slider paths, stacking, random maps; `.osr` writing |
 | [`state/`](state/) | The teacher: simulator environment, PPO training, checkpoint selection, evaluation, lazer verification |
 | [`vision/`](vision/) | The student: CPU/GPU frame rendering, DAgger training |
-| [`tools/`](tools/) | Map collection, weight download, demo GIF, training curves, run queue |
+| [`tools/`](tools/) | Map collection, weight download, banner and demo GIF, training curves, run queue |
 | [`experiments/`](experiments/) | One config per hypothesis, rerunnable with any seed |
 | [`results/`](results/README.md) | Configs, test results, curves and lazer-checked replays of every run |
 | [`lazer/`](lazer/) | Headless tests to drop into ppy/osu, and an in-game "RL Bot" mod |

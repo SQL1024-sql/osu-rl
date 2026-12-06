@@ -58,6 +58,12 @@ The demo GIF in the README:
 python -m tools.make_demo maps/test/renatus_insane.osu --start 30 --seconds 8
 ```
 
+And the banner:
+
+```bash
+python -m tools.make_banner maps/test/801165.osu --at 71
+```
+
 ## Train the teacher
 
 Self-check of the simulator (needs `maps/test/bakenohana.osu`):
