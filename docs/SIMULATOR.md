@@ -57,7 +57,7 @@ The student's frames come from [`vision/render.py`](../vision/render.py) (CPU) a
 - the cursor: a small dot. The renderer does not draw it; the student gets the cursor's position as a separate input;
 - nothing else on the playfield: no judgements, follow points, reverse arrows, slider ticks, follow circle or cursor trail; hit objects vanish within 60 ms of being hit.
 
-The playfield fills 80% of the screen's height and sits 8 osu! pixels lower than centre, as in lazer. A frame is 160×120 grayscale and spans 640×480 osu! pixels (0.25 frame pixels per osu! pixel); with `--fovea`, a sharper close-up around the cursor (0.75 frame pixels per osu! pixel) is added. The skin file used in the study is not included: it was derived from another author's skin.
+The playfield fills 80% of the screen's height and sits 8 osu! pixels lower than centre, as in lazer. A frame is 160×120 grayscale and spans 640×480 osu! pixels (0.25 frame pixels per osu! pixel); with `--fovea`, a sharper close-up around the cursor (0.75 frame pixels per osu! pixel) is added. [`testmode/skin.py`](../testmode/skin.py) builds a lazer skin that draws gameplay this way, so the real game looks like these frames. The study's own skin file is not included, because it was derived from another author's skin. Its gameplay images were the same, except for the combo digits and the spinner's small icons, which `skin.py` draws itself.
 
 ## The teacher
 

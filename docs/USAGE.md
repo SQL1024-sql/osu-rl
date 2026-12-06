@@ -150,7 +150,7 @@ Test mode is a web page that lets a vision student play maps in the real osu!laz
 3. Start test mode, then open http://127.0.0.1:8780/:
 
 ```bash
-python -m testmode --skin path/to/skin.osk
+python -m testmode
 ```
 
 Test mode starts the game if it is not running. The game must stay **logged out**: the build refuses to play while logged in. Plays are never submitted.
@@ -171,8 +171,8 @@ The game plays in a borderless window and is captured even when other windows co
 What to expect:
 
 - **Test mode picks the strongest student by default:** `results/real-game/student-cycle31.pt`, the final model of the self-training loop, which averaged 99.10% on 14 unseen 6.5–8.9★ maps. `--only champion` downloads just this one. Its `.aim.json` holds the cursor offset measured for it in the game, and the code reads it automatically. **Do not use it as a cheat:** test mode only plays the patched build, logged out.
-- **The students in `results/experiments/` were trained in the simulator only,** and they do much worse in the real game. For example, the best of them (`020-student`) scored 68% on a map where the strongest student scored 99.86%.
-- **The skin matters.** The student learnt on the simulator's plain look ([docs/SIMULATOR.md](SIMULATOR.md#what-the-vision-renderer-imitates)): grey circles with a white rim, small numbers, no background. The skin used in the study is not included, because it was derived from another author's skin. With lazer's default skin, the student plays far worse.
+- **The students in `results/experiments/` were trained in the simulator only,** and they do much worse in the real game. For example, the best of them (`020-student`) scored 68% on a map where the strongest student scored 99.86–100%.
+- **The skin matters.** By default, test mode builds the student's own skin, "osu-rl student" ([`testmode/skin.py`](../testmode/skin.py)), and plays with it. That skin draws gameplay the way the simulator's renderer does ([docs/SIMULATOR.md](SIMULATOR.md#what-the-vision-renderer-imitates)): grey circles with a white rim, small light numbers, a thin spinner ring and a dot for the cursor. With it, the strongest student plays as well as with the study's own skin: 100.00% and 98.52% on two maps where it scored 99.86% and 97.36% with the study's skin. With lazer's default skin it plays far worse. `--skin other.osk` plays with another skin, and `--skin current` keeps whatever skin the game has. `python -m testmode.skin` writes the .osk alone (`runs/testmode/osu-rl student.osk`), if you want to open it in your own lazer.
 
 Other options:
 

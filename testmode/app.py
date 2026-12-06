@@ -2,7 +2,7 @@
 read the numbers. The plays are offline: the game must be logged out, and nothing is submitted anywhere.
 
     python -m testmode                  # http://127.0.0.1:8780/
-    python -m testmode --skin my.osk    # the skin to play with (the student needs one like the simulator's)
+    python -m testmode --skin my.osk    # another skin (default: the student's own, testmode/skin.py)
     python -m testmode --host 0.0.0.0   # from another device: needs OSU_RL_TESTMODE_TOKEN, and ?token=<it> once
 
 The page:
@@ -1005,7 +1005,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--port", type=int, default=8780)
     p.add_argument("--host", default="127.0.0.1", help="0.0.0.0: from other devices (needs OSU_RL_TESTMODE_TOKEN)")
-    p.add_argument("--skin", help="an .osk the game plays with (imported once); default: the game's current skin")
+    p.add_argument("--skin", help="an .osk the game plays with (imported once); default: the student's skin "
+                                  "(testmode/skin.py, built on start); 'current': whatever skin the game has")
     p.add_argument("--mute", action="store_true", help="leave the game's sound as it is in the Windows mixer")
     a = p.parse_args()
     token = ""
@@ -1013,7 +1014,12 @@ def main():
         token = os.environ.get("OSU_RL_TESTMODE_TOKEN", "")
         if len(token) < 16:
             raise SystemExit("--host other than 127.0.0.1 needs OSU_RL_TESTMODE_TOKEN (16+ characters)")
-    if a.skin and not os.path.exists(a.skin):
+    if a.skin is None:  # the student's own skin, drawn like its training frames
+        from testmode.skin import build
+        a.skin = build()
+    elif a.skin == "current":
+        a.skin = None
+    elif not os.path.exists(a.skin):
         raise SystemExit(f"no skin at {a.skin}")
     os.makedirs(DIR, exist_ok=True)
     tester = Tester(skin=a.skin, sound=not a.mute)
