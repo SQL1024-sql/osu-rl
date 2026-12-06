@@ -70,6 +70,8 @@
 pip install -r requirements.txt
 ```
 
+訓練好的模型放在 Hugging Face Hub 的 [SQL1024/osu-rl](https://huggingface.co/SQL1024/osu-rl)，這個指令會把它們下載到程式預設的位置：
+
 ```bash
 python -m tools.fetch_weights
 ```

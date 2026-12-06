@@ -10,7 +10,7 @@ Python 3.11+. Install [PyTorch](https://pytorch.org/get-started/locally/) first:
 pip install -r requirements.txt
 ```
 
-The trained models are on the Hugging Face Hub, not in git. This puts them where the code expects them (`results/...`, `lazer/mod/`):
+The trained models are on the Hugging Face Hub at [SQL1024/osu-rl](https://huggingface.co/SQL1024/osu-rl), not in git. This puts them where the code expects them (`results/...`, `lazer/mod/`):
 
 ```bash
 python -m tools.fetch_weights                 # everything
