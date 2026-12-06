@@ -57,9 +57,9 @@ def run(env, policy):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("map")
-    p.add_argument("--model", default="models/osu_ppo")
+    p.add_argument("--model", default="results/20261101-0021-pool120/best_model.zip")
     p.add_argument("--out", default="replay.osr")
-    p.add_argument("--hz", type=int, default=60)  # must match training
+    p.add_argument("--hz", type=int, default=120)  # must match training
     p.add_argument("--k", type=int, default=None, help="upcoming objects (default: auto-detect from model)")
     args = p.parse_args()
 
