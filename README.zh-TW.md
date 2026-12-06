@@ -103,4 +103,4 @@ python -m state.play path/to/map.osu --out replay.osr
 
 ## 授權
 
-[MIT](LICENSE)。`lazer/` 的 C# 以 [ppy/osu](https://github.com/ppy/osu)（MIT）為基礎，模擬器的判定規則照 ppy/osu 的原始碼重寫。
+[MIT](LICENSE)（第三方聲明見 [NOTICE](NOTICE)）。`lazer/` 的 C# 以 [ppy/osu](https://github.com/ppy/osu)（MIT）為基礎，模擬器的判定規則照 ppy/osu 的原始碼重寫。

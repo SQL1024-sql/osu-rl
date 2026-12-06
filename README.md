@@ -103,4 +103,4 @@ Never use a bot on the official osu! servers: it breaks the rules, gets the acco
 
 ## License
 
-[MIT](LICENSE). The C# in `lazer/` builds on [ppy/osu](https://github.com/ppy/osu) (MIT), and the simulator's judgement rules are re-implemented from its source.
+[MIT](LICENSE) (third-party notices in [NOTICE](NOTICE)). The C# in `lazer/` builds on [ppy/osu](https://github.com/ppy/osu) (MIT), and the simulator's judgement rules are re-implemented from its source.

@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party code
-
-The C# files in lazer/ are written against, and partly adapted from, ppy/osu
-(https://github.com/ppy/osu), Copyright (c) ppy Pty Ltd <contact@ppy.sh>,
-licensed under the MIT Licence. Files that carry ppy's header keep it.
-The simulator's judgement rules (state/env.py, core/beatmap.py) are
-re-implemented from ppy/osu's source.
