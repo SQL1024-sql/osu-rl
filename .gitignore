@@ -17,6 +17,7 @@ data/
 
 # model weights live on the Hugging Face Hub: python -m tools.fetch_weights puts them back in place
 *.pt
+*.pt.aim.json
 *.zip
 *.pkl
 lazer/mod/model_weights.bin

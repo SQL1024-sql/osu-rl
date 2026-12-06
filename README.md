@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **Research code.** The models train in a simulator. Test mode plays only a locally built, patched osu!lazer while it is logged out, so it submits nothing. Never use a bot on the official osu! servers: it breaks the rules and is unfair to other players. The self-training loop that played the real game, and the models it fine-tuned, are not published.
+> **Research code. Do not use it, or the published models, as a cheat.** Test mode plays only a locally built, patched osu!lazer while it is logged out, so it submits nothing. Never use a bot on the official osu! servers, in multiplayer, or anywhere scores are submitted: it breaks the rules, gets accounts banned, and is unfair to everyone who plays the game themselves. The self-training loop that played the real game is not published.
 
 ![osu-rl: a neural network that plays osu!, 99.10% accuracy on 14 unseen maps](docs/banner.png)
 
@@ -37,9 +37,9 @@ Reinforcement learning needs tens of millions of steps, which the real game can 
 |---|---|---|---|---|
 | 1. Teacher ([`state/`](state/)) | the next 3 objects' positions and timing | the simulator, PPO | 99.0% on 26 unseen ranked maps | ✅ |
 | 2. Student ([`vision/`](vision/)) | 160×120 grayscale frames + cursor | the simulator, DAgger from the teacher | ~82%: the simulator alone was not enough | ✅ |
-| 3. Self-training loop | the real game's screen | real osu!lazer: play, label with the teacher, retrain, promote | 99.10% on 14 unseen 6.5–8.9★ maps | ❌ not published ([why](#ethics)) |
+| 3. Self-training loop | the real game's screen | real osu!lazer: play, label with the teacher, retrain, promote | 99.10% on 14 unseen 6.5–8.9★ maps | model ✅, loop ❌ ([why](#ethics)) |
 
-[Test mode](docs/USAGE.md#test-mode) lets a published student play maps in a locally built osu!lazer, offline, and shows what it scored. Those students were trained in the simulator only, so expect far less than 99% there.
+[Test mode](docs/USAGE.md#test-mode) lets the students play maps in a locally built osu!lazer, offline, and shows what they scored. The strongest student, the final model of stage 3, is published for that (`python -m tools.fetch_weights --only champion`), but the loop that trained it is not.
 
 The full story, with every failed experiment, is in the [final report](report/REPORT.md) and the [research log](docs/RESEARCH.md) (both in Traditional Chinese).
 
@@ -102,7 +102,7 @@ Training, evaluation, the vision student, checking the simulator against lazer, 
 
 ## Ethics
 
-Never use a bot on the official osu! servers: it breaks the rules, gets the account banned, and is unfair to other players. Two parts of this repository touch the game. The simulator's replays submit no scores. Test mode plays a patched lazer, built locally with its own data folder, and that build refuses to play while logged in, so its plays never reach the osu! servers. Two things are deliberately left out: the stage 3 self-training loop, which played the real game through a virtual tablet, and the models it fine-tuned. Beatmaps belong to their mappers and are not included: the tools fetch them for local research use.
+Never use a bot on the official osu! servers: it breaks the rules, gets the account banned, and is unfair to other players. Two parts of this repository touch the game. The simulator's replays submit no scores. Test mode plays a patched lazer, built locally with its own data folder, and that build refuses to play while logged in, so its plays never reach the osu! servers. The stage 3 self-training loop, which played the real game through a virtual tablet, is deliberately left out. Its final model is published so that it can be studied and watched in test mode. **Do not use it as a cheat.** Beatmaps belong to their mappers and are not included: the tools fetch them for local research use.
 
 ## License
 

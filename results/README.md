@@ -9,6 +9,7 @@
 | `experiments/<id>/seed<N>/` | 用 `state/run.py` 跑的假設（Exp 015 起）：`summary.json`（挑到的 checkpoint、驗證分數、測試成績、完整設定） |
 | `experiments/019-*` 到 `026-*` | 只看畫面的學生（模擬器）：`summary.json`、每輪的紀錄 |
 | `experiments/027-*` 到 `031-*` | 真實遊戲階段的訓練紀錄（程式沒有公開，見 [最終報告](../report/REPORT.md)） |
+| `real-game/student-cycle31.pt` | 最強的學生：自我訓練迴圈第 31 輪的最終模型（權重在 Hugging Face，`python -m tools.fetch_weights --only champion`）。請勿當作外掛使用 |
 | `history/` | 最早的 baseline 和 120 Hz 比較 |
 
 實驗的假設和判讀都在 [docs/RESEARCH.md](../docs/RESEARCH.md)，設定檔在 [experiments/](../experiments/)。

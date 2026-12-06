@@ -8,7 +8,8 @@ read the numbers. The plays are offline: the game must be logged out, and nothin
 The page:
 - maps: the 26 test maps (maps/test), the Hugging Face library (maps/hf/index.csv), maps downloaded before, and any
   osu.ppy.sh link or beatmap id (the whole set fetched from a mirror, with its music);
-- models: the students under results/experiments (python -m tools.fetch_weights --only student), or any path;
+- models: the students under results/real-game and results/experiments (python -m tools.fetch_weights --only student),
+  or any path;
 - the queue: add (n times, with mods), remove, move, clear; skip the map being played; pause after it;
 - the play: the game's window, what the student sees, live accuracy and judgements from the game's judge events;
 - results: every play (runs/testmode/results.jsonl) with accuracy, the teacher's accuracy on the same map in the
@@ -52,7 +53,10 @@ FLOW = os.path.join(DIR, "flow.json")
 FLOW_DEFAULT = dict(results_s=6.0, select_s=5.0)  # seconds on the results, then on song select, before the next map
 RATE = {"DT": 1.5, "NC": 1.5, "HT": 0.75}  # game time per real time with these mods
 MODS = ["NF", "HD", "HR", "DT", "HT", "EZ"]
-DEFAULT_MODEL = "results/experiments/020-student/seed0/round6.pt"  # the best simulator-trained student
+# the strongest student (fine-tuned in the real game; python -m tools.fetch_weights --only champion), else the best
+# one trained in the simulator only
+CHAMPION = "results/real-game/student-cycle31.pt"
+DEFAULT_MODEL = CHAMPION if os.path.exists(CHAMPION) else "results/experiments/020-student/seed0/round6.pt"
 # a beatmap mirror (osu.ppy.sh itself needs a login to download): one difficulty, a set with its difficulties, a set's .osz
 LOOKUP = os.environ.get("OSU_RL_MIRROR_LOOKUP", "https://catboy.best/api/v2/b/{id}")
 SET_LOOKUP = os.environ.get("OSU_RL_MIRROR_SET", "https://catboy.best/api/v2/s/{id}")
@@ -202,13 +206,15 @@ def downloads_meta(paths):
 
 def ckpt_label(path):
     p = path.replace("\\", "/")
+    if p.endswith(CHAMPION):
+        return "strongest (real game, cycle 31)"
     m = re.search(r"experiments/([^/]+)/(seed\d+)/([^/]+)\.pt$", p)
     return f"{m.group(1)} {m.group(2)} {m.group(3)}" if m else "/".join(p.split("/")[-3:])
 
 
 def models():
-    """[{path, label}]: the students under results/experiments, the default first."""
-    found = sorted(glob.glob("results/experiments/*/seed*/*.pt"))
+    """[{path, label}]: the students under results/real-game and results/experiments, the default first."""
+    found = sorted(glob.glob("results/real-game/*.pt")) + sorted(glob.glob("results/experiments/*/seed*/*.pt"))
     found.sort(key=lambda p: os.path.normpath(p) != os.path.normpath(DEFAULT_MODEL))
     return [dict(path=p.replace("\\", "/"), label=ckpt_label(p)) for p in found]
 

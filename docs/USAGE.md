@@ -170,7 +170,8 @@ The game plays in a borderless window and is captured even when other windows co
 
 What to expect:
 
-- **The published students were trained in the simulator only.** In the real game they do much worse than in the simulator. For example, the best one (`020-student`) scored 68% on a map the teacher plays at 100%. The students fine-tuned in the real game, which averaged 99.10%, are not published.
+- **Test mode picks the strongest student by default:** `results/real-game/student-cycle31.pt`, the final model of the self-training loop, which averaged 99.10% on 14 unseen 6.5–8.9★ maps. `--only champion` downloads just this one. Its `.aim.json` holds the cursor offset measured for it in the game, and the code reads it automatically. **Do not use it as a cheat:** test mode only plays the patched build, logged out.
+- **The students in `results/experiments/` were trained in the simulator only,** and they do much worse in the real game. For example, the best of them (`020-student`) scored 68% on a map where the strongest student scored 99.86%.
 - **The skin matters.** The student learnt on the simulator's plain look ([docs/SIMULATOR.md](SIMULATOR.md#what-the-vision-renderer-imitates)): grey circles with a white rim, small numbers, no background. The skin used in the study is not included, because it was derived from another author's skin. With lazer's default skin, the student plays far worse.
 
 Other options:
