@@ -1,0 +1,1092 @@
+diff --git a/osu.Desktop/Program.cs b/osu.Desktop/Program.cs
+index 354f62a..5436a44 100644
+--- a/osu.Desktop/Program.cs
++++ b/osu.Desktop/Program.cs
+@@ -20,11 +20,8 @@ namespace osu.Desktop
+ {
+     public static class Program
+     {
+-#if DEBUG
+-        private const string base_game_name = @"osu-development";
+-#else
+-        private const string base_game_name = @"osu";
+-#endif
++        // osu-rl research build: its own data folder (%APPDATA%\osu-rl), never the installed lazer's
++        private const string base_game_name = @"osu-rl";
+ 
+         private static LegacyTcpIpcProvider? legacyIpc;
+ 
+@@ -102,9 +99,15 @@ public static void Main(string[] args)
+                 }
+             }
+ 
++            // osu-rl: OSU_RL_INSTANCE=N (N > 0) runs another copy beside the first, with its own data folder
++            // (%APPDATA%\osu-rl-N) and IPC pipe (each with its own OSU_RL_BRIDGE port)
++            string? rlInstance = Environment.GetEnvironmentVariable("OSU_RL_INSTANCE");
++            if (!tournamentClient && !string.IsNullOrEmpty(rlInstance) && rlInstance != "0")
++                gameName = $"{base_game_name}-{rlInstance}";
++
+             var hostOptions = new HostOptions
+             {
+-                IPCPipeName = !tournamentClient ? OsuGame.IPC_PIPE_NAME : null,
++                IPCPipeName = !tournamentClient ? OsuGame.IPC_PIPE_NAME + "-" + gameName : null, // osu-rl: runs beside the installed lazer
+                 FriendlyGameName = OsuGameBase.GAME_NAME,
+             };
+ 
+diff --git a/osu.Game/OsuGame.OsuRL.cs b/osu.Game/OsuGame.OsuRL.cs
+new file mode 100644
+index 0000000..3908bad
+--- /dev/null
++++ b/osu.Game/OsuGame.OsuRL.cs
+@@ -0,0 +1,255 @@
++// osu-rl (research build, not for upstream): commands from the osu-rl bridge (see OsuRL/OsuRLBridge.cs).
++
++using System;
++using System.Linq;
++using System.Threading;
++using Newtonsoft.Json.Linq;
++using osu.Framework.Configuration;
++using osu.Framework.Screens;
++using osu.Game.Configuration;
++using osu.Game.Online.API;
++using osu.Game.OsuRL;
++using osu.Game.Screens.Play;
++using osu.Game.Screens.Select;
++
++namespace osu.Game
++{
++    public partial class OsuGame
++    {
++        private OsuRLBridge? osuRLBridge;
++        private OsuRLWatcher? osuRLWatcher;
++
++        // bridge setup "cursor": false: nobody is at the mouse, so the menu cursor does not follow it. In a bridge play
++        // the ruleset's input is the bridge, so the menu arrow would follow the real mouse over the map; the play's own
++        // cursor (the student's) is kept shown by OsuRLPlayer. A person's play (any other Player) keeps its cursor.
++        private bool osuRLHideMenuCursor;
++
++        private bool osuRLHidesMenuCursor =>
++            osuRLHideMenuCursor && (ScreenStack.CurrentScreen is not Player || ScreenStack.CurrentScreen is OsuRLPlayer) && !osuRLInOnlinePlay;
++
++        // nobody reads the toasts in a bridge session, and every map without audio posts one: the notification overlay is
++        // not drawn (posts still reach it and the log)
++        private void osuRLUpdateNotifications()
++        {
++            float alpha = osuRLHideMenuCursor && !osuRLInOnlinePlay ? 0 : 1;
++
++            if (Notifications.Alpha != alpha)
++            {
++                Notifications.AlwaysPresent = true; // toasts time out and move to the list while unseen
++                Notifications.Alpha = alpha;
++            }
++        }
++
++        // lazer's multiplayer and playlists screens: the bridge never starts or leaves anything there
++        private bool osuRLInOnlinePlay =>
++            ScreenStack.CurrentScreen?.GetType().Namespace?.StartsWith("osu.Game.Screens.OnlinePlay", StringComparison.Ordinal) == true;
++
++        // A bridge play only runs while the game is logged out. It never takes a score token, but a logged-in Player
++        // still tells the spectator server it is playing and streams its frames (SubmittingPlayer.BeginPlaying).
++        private string? osuRLOnlineProblem =>
++            API.State.Value == APIState.Offline ? null : $"the game is not logged out ({API.State.Value}): bridge plays only run offline";
++
++        private void startOsuRLBridge()
++        {
++            string? port = Environment.GetEnvironmentVariable("OSU_RL_BRIDGE");
++            if (string.IsNullOrEmpty(port))
++                return;
++
++            osuRLBridge = new OsuRLBridge(int.Parse(port), osuRLCommand);
++            Add(osuRLWatcher = new OsuRLWatcher(osuRLBridge, () => ScreenStack));
++
++            // plays driven by the bridge go on in the background: no frame rate drop, no fading the music
++            Host.MaximumInactiveHz = 1000;
++            LocalConfig.SetValue(OsuSetting.VolumeInactive, 1.0);
++        }
++
++        private string? osuRLBeatmapFile()
++        {
++            string hash = Beatmap.Value.BeatmapInfo.Hash;
++            if (string.IsNullOrEmpty(hash) || hash.Length < 3)
++                return null;
++
++            string path = Storage.GetFullPath(System.IO.Path.Combine("files", hash.Remove(1), hash.Remove(2), hash));
++            return System.IO.File.Exists(path) ? path : null;
++        }
++
++        /// <summary>Runs on the bridge thread: game work is scheduled on the update thread and waited for.</summary>
++        private JObject osuRLCommand(JObject cmd)
++        {
++            string name = (string?)cmd["cmd"] ?? "";
++
++            switch (name)
++            {
++                case "status":
++                    return onGame(() => new JObject
++                    {
++                        ["ok"] = true,
++                        ["screen"] = ScreenStack.CurrentScreen?.GetType().Name,
++                        ["map"] = Beatmap.Value.BeatmapInfo.ToString(),
++                        ["md5"] = Beatmap.Value.BeatmapInfo.MD5Hash,
++                        ["beatmap_id"] = Beatmap.Value.BeatmapInfo.OnlineID,
++                        // the selected map's .osu in the game's file store (named by its SHA-256, which is BeatmapInfo.Hash)
++                        ["osu"] = osuRLBeatmapFile(),
++                        ["active"] = Host.IsActive.Value,
++                        ["pid"] = Environment.ProcessId, // which window is this copy's when several run
++                        ["online"] = API.State.Value.ToString(),
++                    });
++
++                case "import":
++                    string[] paths = cmd["paths"]!.Select(p => (string)p!).ToArray();
++                    Import(paths).GetAwaiter().GetResult();
++                    return new JObject { ["ok"] = true };
++
++                case "setup":
++                    return onGame(() =>
++                    {
++                        var reply = new JObject { ["ok"] = true };
++
++                        if (cmd["skin"] != null)
++                        {
++                            string skinName = (string)cmd["skin"]!;
++                            var skin = SkinManager.Query(s => s.Name == skinName && !s.DeletePending);
++                            if (skin == null)
++                                return new JObject { ["ok"] = false, ["error"] = $"no skin named {skinName}" };
++
++                            SkinManager.CurrentSkinInfo.Value = skin;
++                        }
++
++                        if ((string?)cmd["window"] == "borderless" && Host.Window != null)
++                        {
++                            Host.Window.WindowMode.Value = WindowMode.Borderless; // stays up (fullscreen minimizes) when another window is in front
++                            // borderless covering the screen is fullscreen to SDL: without this it minimizes itself as soon as
++                            // another window is clicked, and the window capture gets no frames
++                            frameworkConfig.SetValue(FrameworkSetting.MinimiseOnFocusLossInFullscreen, false);
++                        }
++
++                        if (cmd["cursor"] != null)
++                            osuRLHideMenuCursor = !(bool)cmd["cursor"]!;
++
++                        if (cmd["background"] != null && osuRLWatcher != null)
++                            osuRLWatcher.HideBackground = !(bool)cmd["background"]!;
++
++                        if (cmd["hud"] != null)
++                            LocalConfig.SetValue(OsuSetting.HUDVisibilityMode, (bool)cmd["hud"]! ? HUDVisibilityMode.Always : HUDVisibilityMode.Never);
++
++                        return reply;
++                    });
++
++                case "play":
++                    string md5 = (string)cmd["md5"]!;
++                    string[] acronyms = cmd["mods"]?.Select(m => (string)m!).ToArray() ?? Array.Empty<string>();
++                    string? outPath = (string?)cmd["out"];
++                    bool bridgeInput = (string?)cmd["input"] == "bridge";
++                    var beatmap = BeatmapManager.QueryBeatmap(b => b.MD5Hash == md5);
++                    if (beatmap == null)
++                        return new JObject { ["ok"] = false, ["error"] = $"no beatmap with MD5 {md5} (import it first)" };
++
++                    var started = new ManualResetEventSlim();
++                    string? error = null;
++
++                    Schedule(() =>
++                    {
++                        error = osuRLInOnlinePlay ? "the game is in multiplayer: left where it is" : osuRLOnlineProblem;
++
++                        if (error != null)
++                        {
++                            started.Set();
++                            return;
++                        }
++
++                        PerformFromScreen(_ =>
++                        {
++                            try
++                            {
++                                Ruleset.Value = beatmap.Ruleset;
++                                Beatmap.Value = BeatmapManager.GetWorkingBeatmap(beatmap);
++                                var ruleset = beatmap.Ruleset.CreateInstance();
++                                var mods = acronyms.Select(a => ruleset.CreateModFromAcronym(a) ?? throw new ArgumentException($"no mod {a}")).ToArray();
++                                SelectedMods.Value = mods;
++                                Func<Player> create = () => new OsuRLPlayer(osuRLBridge!, outPath, bridgeInput);
++                                ScreenStack.CurrentScreen.Push(bridgeInput ? new OsuRLPlayerLoader(create) : new PlayerLoader(create));
++                            }
++                            catch (Exception e)
++                            {
++                                error = e.Message;
++                            }
++                            finally
++                            {
++                                started.Set();
++                            }
++                        }, new[] { typeof(SongSelect) });
++                    });
++
++                    if (!started.Wait(TimeSpan.FromSeconds(20)))
++                        return new JObject { ["ok"] = false, ["error"] = "the game did not get to a screen to start from in 20 s" };
++
++                    return error == null ? new JObject { ["ok"] = true, ["map"] = beatmap.ToString() } : new JObject { ["ok"] = false, ["error"] = error };
++
++                case "focus":
++                    // bring the game back in front. Windows only lets the foreground thread hand the focus over, so join
++                    // its input queue for the moment
++                    bool front = OsuRLForeground.Bring();
++                    Thread.Sleep(200);
++                    return onGame(() => new JObject { ["ok"] = true, ["front"] = front, ["active"] = Host.IsActive.Value });
++
++                case "menu":
++                    return onGame(() =>
++                    {
++                        if (osuRLInOnlinePlay)
++                            return new JObject { ["ok"] = false, ["error"] = "the game is in multiplayer: left where it is" };
++
++                        PerformFromScreen(_ => { }, new[] { typeof(SongSelect) });
++                        return new JObject { ["ok"] = true };
++                    });
++
++                case "select":
++                    // song select with this difficulty chosen, the way a person gets there: from the results (or the
++                    // menu) to song select, whose carousel scrolls to it. A "play" after it starts from that song select
++                    string selectMd5 = (string)cmd["md5"]!;
++                    var selected = BeatmapManager.QueryBeatmap(b => b.MD5Hash == selectMd5);
++                    if (selected?.BeatmapSet == null)
++                        return new JObject { ["ok"] = false, ["error"] = $"no beatmap with MD5 {selectMd5} (import it first)" };
++
++                    return onGame(() =>
++                    {
++                        if (osuRLInOnlinePlay)
++                            return new JObject { ["ok"] = false, ["error"] = "the game is in multiplayer: left where it is" };
++
++                        PresentBeatmap(selected.BeatmapSet, b => b.MD5Hash == selectMd5);
++                        return new JObject { ["ok"] = true, ["map"] = selected.ToString() };
++                    });
++
++                default:
++                    return new JObject { ["ok"] = false, ["error"] = $"unknown command {name}" };
++            }
++        }
++
++        private JObject onGame(Func<JObject> work)
++        {
++            JObject? result = null;
++            Exception? error = null;
++            var done = new ManualResetEventSlim();
++
++            Schedule(() =>
++            {
++                try
++                {
++                    result = work();
++                }
++                catch (Exception e)
++                {
++                    error = e;
++                }
++                finally
++                {
++                    done.Set();
++                }
++            });
++
++            if (!done.Wait(TimeSpan.FromSeconds(10)))
++                return new JObject { ["ok"] = false, ["error"] = "the game did not answer in 10 s" };
++
++            return error == null ? result! : new JObject { ["ok"] = false, ["error"] = error.Message };
++        }
++    }
++}
+diff --git a/osu.Game/OsuGame.cs b/osu.Game/OsuGame.cs
+index 94ac6a5..6b92a2c 100644
+--- a/osu.Game/OsuGame.cs
++++ b/osu.Game/OsuGame.cs
+@@ -1075,6 +1075,8 @@ protected override void LoadComplete()
+             SkinManager.PostNotification = n => Notifications.Post(n);
+             SkinManager.PresentImport = items => PresentSkin(items.First().Value);
+ 
++            startOsuRLBridge(); // osu-rl research build
++
+             BeatmapManager.PostNotification = n => Notifications.Post(n);
+             BeatmapManager.PresentImport = items => PresentBeatmap(items.First().Value);
+ 
+@@ -1753,7 +1755,8 @@ protected override void UpdateAfterChildren()
+ 
+             adjustGlobalScreenOffset();
+ 
+-            GlobalCursorDisplay.ShowCursor = (ScreenStack.CurrentScreen as IOsuScreen)?.CursorVisible ?? false;
++            GlobalCursorDisplay.ShowCursor = ((ScreenStack.CurrentScreen as IOsuScreen)?.CursorVisible ?? false) && !osuRLHidesMenuCursor;
++            osuRLUpdateNotifications();
+         }
+ 
+         private float horizontalOffsetAdjust;
+diff --git a/osu.Game/OsuRL/OsuRLBridge.cs b/osu.Game/OsuRL/OsuRLBridge.cs
+new file mode 100644
+index 0000000..c38a1d9
+--- /dev/null
++++ b/osu.Game/OsuRL/OsuRLBridge.cs
+@@ -0,0 +1,178 @@
++// osu-rl (research build, not for upstream): a control and analysis link for scripts on this machine.
++//
++// Started when OSU_RL_BRIDGE=<port> is set. One TCP client at a time on 127.0.0.1:<port>, one JSON object per line
++// each way. Commands (the reply is {"ok":true,...} or {"ok":false,"error":...}):
++//   {"cmd":"status"}
++//   {"cmd":"import","paths":["...osz","...osk"]}
++//   {"cmd":"setup","skin":"<skin name>","hud":false}             skin by name, HUD always hidden or shown
++//                                                                ("background":false: the beatmap background black in any play)
++//   {"cmd":"play","md5":"<beatmap md5>","mods":["NF"],"out":"<file.json>"}
++//   {"cmd":"menu"}                                               back to song select
++//   {"cmd":"select","md5":"<beatmap md5>"}                       to song select with that difficulty chosen (the
++//                                                                carousel scrolls to it); a "play" then starts from there
++//   ("play", "menu" and "select" leave multiplayer and playlists screens alone; "play" also refuses unless the game
++//   is logged out: a bridge play never reaches any server)
++//   {"cmd":"focus"}                                              bring the window back in front
++//   {"cmd":"input","x":256,"y":192,"b":1}                        (no reply) a play started with "input":"bridge":
++//                                                                cursor in osu! pixels, held buttons (bit 0: M1, 1: M2)
++// "play" also takes "input":"bridge": the play is driven by input commands, not the mouse, and goes on when the
++// window is not in front.
++// Events, while playing: {"ev":"state","state":"loading|playing|paused|done"}, {"ev":"clock","qpc":s,"t":ms}
++// (qpc: Stopwatch.GetTimestamp() in seconds, the same clock as Python's time.perf_counter on Windows; t: gameplay
++// time), {"ev":"judge",...} per judgement, and {"ev":"done","file":...,"accuracy":...} with everything written to "out".
++
++using System;
++using System.IO;
++using System.Net;
++using System.Net.Sockets;
++using System.Text;
++using System.Threading;
++using Newtonsoft.Json;
++using Newtonsoft.Json.Linq;
++using osu.Framework.Logging;
++
++namespace osu.Game.OsuRL
++{
++    public class OsuRLBridge : IDisposable
++    {
++        private readonly TcpListener listener;
++        private readonly Func<JObject, JObject> handle;
++        private readonly object writeLock = new object();
++        // every connected client gets the events: one that connects for a moment (a status check) must not take them
++        // away from the one running the plays
++        private readonly System.Collections.Generic.List<StreamWriter> writers = new System.Collections.Generic.List<StreamWriter>();
++        private volatile bool stopped;
++
++        /// <param name="handle">Runs a command and returns its reply; called on the bridge thread (schedule game work).</param>
++        public OsuRLBridge(int port, Func<JObject, JObject> handle)
++        {
++            this.handle = handle;
++            listener = new TcpListener(IPAddress.Loopback, port);
++            listener.Start();
++            new Thread(acceptLoop) { IsBackground = true, Name = "osu-rl bridge" }.Start();
++            Logger.Log($"osu-rl bridge listening on 127.0.0.1:{port}");
++        }
++
++        private void acceptLoop()
++        {
++            while (!stopped)
++            {
++                TcpClient client;
++
++                try
++                {
++                    client = listener.AcceptTcpClient();
++                }
++                catch (Exception) when (stopped)
++                {
++                    return;
++                }
++
++                client.NoDelay = true;
++                // clients side by side: each gets replies to its own commands, all get the events
++                new Thread(() => serve(client)) { IsBackground = true, Name = "osu-rl bridge client" }.Start();
++            }
++        }
++
++        private void serve(TcpClient client)
++        {
++            using (client)
++            {
++                var stream = client.GetStream();
++                var reader = new StreamReader(stream, new UTF8Encoding(false));
++                var w = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
++
++                lock (writeLock)
++                    writers.Add(w);
++
++                try
++                {
++                    string? line;
++
++                    while ((line = reader.ReadLine()) != null)
++                    {
++                        if (string.IsNullOrWhiteSpace(line))
++                            continue;
++
++                        JObject reply;
++
++                        try
++                        {
++                            var cmd = JObject.Parse(line);
++
++                            if ((string?)cmd["cmd"] == "input")
++                            {
++                                // gameplay input, up to a few hundred a second: straight to the play, no reply
++                                Input?.Push((float)cmd["x"]!, (float)cmd["y"]!, (int?)cmd["b"] ?? 0);
++                                continue;
++                            }
++
++                            reply = handle(cmd);
++                            if (cmd["id"] != null)
++                                reply["id"] = cmd["id"];
++                        }
++                        catch (Exception e)
++                        {
++                            reply = new JObject { ["ok"] = false, ["error"] = e.Message };
++                        }
++
++                        writeLine(w, reply.ToString(Formatting.None));
++                    }
++                }
++                catch (IOException)
++                {
++                }
++                finally
++                {
++                    lock (writeLock)
++                        writers.Remove(w);
++                }
++            }
++        }
++
++        public bool Connected
++        {
++            get
++            {
++                lock (writeLock)
++                    return writers.Count > 0;
++            }
++        }
++
++        /// <summary>Where "input" commands go: the play that takes bridge input, while there is one.</summary>
++        public volatile IOsuRLInput? Input;
++
++        /// <summary>Sends an event to every connected client (from any thread).</summary>
++        public void Send(object ev)
++        {
++            string text = JsonConvert.SerializeObject(ev);
++
++            lock (writeLock)
++            {
++                foreach (var w in writers.ToArray())
++                    writeLine(w, text);
++            }
++        }
++
++        private void writeLine(StreamWriter w, string text)
++        {
++            lock (writeLock)
++            {
++                try
++                {
++                    w.WriteLine(text);
++                }
++                catch (Exception)
++                {
++                    writers.Remove(w);
++                }
++            }
++        }
++
++        public void Dispose()
++        {
++            stopped = true;
++            listener.Stop();
++        }
++    }
++}
+diff --git a/osu.Game/OsuRL/OsuRLForeground.cs b/osu.Game/OsuRL/OsuRLForeground.cs
+new file mode 100644
+index 0000000..f5fb6c7
+--- /dev/null
++++ b/osu.Game/OsuRL/OsuRLForeground.cs
+@@ -0,0 +1,75 @@
++// osu-rl (research build, not for upstream): bring this game's own window to the front on Windows.
++
++using System;
++using System.Diagnostics;
++using System.Runtime.InteropServices;
++
++namespace osu.Game.OsuRL
++{
++    public static class OsuRLForeground
++    {
++        private const int sw_restore = 9;
++
++        [DllImport("user32.dll")]
++        private static extern IntPtr GetForegroundWindow();
++
++        [DllImport("user32.dll")]
++        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
++
++        [DllImport("kernel32.dll")]
++        private static extern uint GetCurrentThreadId();
++
++        [DllImport("user32.dll")]
++        private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
++
++        [DllImport("user32.dll")]
++        private static extern bool SetForegroundWindow(IntPtr hWnd);
++
++        [DllImport("user32.dll")]
++        private static extern bool BringWindowToTop(IntPtr hWnd);
++
++        [DllImport("user32.dll")]
++        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
++
++        [DllImport("user32.dll")]
++        private static extern bool IsIconic(IntPtr hWnd);
++
++        /// <summary>Puts this process's main window in front. -> whether it is in front afterwards.</summary>
++        public static bool Bring()
++        {
++            if (!OperatingSystem.IsWindows())
++                return false;
++
++            IntPtr hwnd = Process.GetCurrentProcess().MainWindowHandle;
++            if (hwnd == IntPtr.Zero)
++                return false;
++
++            IntPtr fg = GetForegroundWindow();
++            if (fg == hwnd)
++                return true;
++
++            uint me = GetCurrentThreadId();
++            uint them = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, IntPtr.Zero);
++            uint owner = GetWindowThreadProcessId(hwnd, IntPtr.Zero);
++            bool joinedThem = them != 0 && them != me && AttachThreadInput(me, them, true);
++            bool joinedOwner = owner != me && AttachThreadInput(me, owner, true);
++
++            try
++            {
++                if (IsIconic(hwnd))
++                    ShowWindow(hwnd, sw_restore);
++                BringWindowToTop(hwnd);
++                SetForegroundWindow(hwnd);
++            }
++            finally
++            {
++                if (joinedOwner)
++                    AttachThreadInput(me, owner, false);
++                if (joinedThem)
++                    AttachThreadInput(me, them, false);
++            }
++
++            return GetForegroundWindow() == hwnd;
++        }
++    }
++}
+diff --git a/osu.Game/OsuRL/OsuRLInputHandler.cs b/osu.Game/OsuRL/OsuRLInputHandler.cs
+new file mode 100644
+index 0000000..cac31c1
+--- /dev/null
++++ b/osu.Game/OsuRL/OsuRLInputHandler.cs
+@@ -0,0 +1,64 @@
++// osu-rl (research build, not for upstream): gameplay input that comes over the osu-rl bridge instead of the
++// mouse, so a play can go on in the background while the computer is used for something else.
++
++using System.Collections.Concurrent;
++using System.Collections.Generic;
++using osu.Framework.Input.StateChanges;
++using osu.Game.Input.Handlers;
++using osuTK;
++
++namespace osu.Game.OsuRL
++{
++    public interface IOsuRLInput
++    {
++        /// <summary>The cursor at (x, y) in osu! pixels (the gamefield), with these buttons held (bit 0: first action,
++        /// bit 1: second). Any thread; applied in order on the game's next input update.</summary>
++        void Push(float x, float y, int buttons);
++    }
++
++    /// <summary>
++    /// Takes the place of the mouse for a ruleset's input manager (like a replay does, but live): every pushed state
++    /// becomes a cursor position followed by the held actions, so a press pushed with the old position and then a move
++    /// is judged where the cursor was.
++    /// </summary>
++    public class OsuRLInputHandler<T> : ReplayInputHandler, IOsuRLInput
++        where T : struct
++    {
++        private readonly T[] actions;
++        private readonly ConcurrentQueue<(Vector2 pos, int buttons)> pushed = new ConcurrentQueue<(Vector2, int)>();
++
++        public OsuRLInputHandler(T[] actions)
++        {
++            this.actions = actions;
++        }
++
++        public void Push(float x, float y, int buttons) => pushed.Enqueue((new Vector2(x, y), buttons));
++
++        public override bool IsActive => true;
++
++        // the gameplay clock is not held back by this input (it is not a replay)
++        public override double? SetFrameFromTime(double time) => time;
++
++        public override void CollectPendingInputs(List<IInput> inputs)
++        {
++            while (pushed.TryDequeue(out var s))
++            {
++                if (GamefieldToScreenSpace == null)
++                    continue;
++
++                inputs.Add(new MousePositionAbsoluteInput { Position = GamefieldToScreenSpace(s.pos) });
++
++                var held = new List<T>();
++                for (int i = 0; i < actions.Length; i++)
++                {
++                    if ((s.buttons & (1 << i)) != 0)
++                        held.Add(actions[i]);
++                }
++
++                inputs.Add(new ReplayState<T> { PressedActions = held });
++            }
++
++            base.CollectPendingInputs(inputs);
++        }
++    }
++}
+diff --git a/osu.Game/OsuRL/OsuRLPlayer.cs b/osu.Game/OsuRL/OsuRLPlayer.cs
+new file mode 100644
+index 0000000..5d24b02
+--- /dev/null
++++ b/osu.Game/OsuRL/OsuRLPlayer.cs
+@@ -0,0 +1,247 @@
++// osu-rl (research build, not for upstream): a solo play that reports itself to the osu-rl bridge.
++
++using System;
++using System.Collections.Generic;
++using System.Diagnostics;
++using System.IO;
++using System.Linq;
++using System.Reflection;
++using Newtonsoft.Json;
++using osu.Framework.Graphics.Containers;
++using osu.Framework.Input;
++using osu.Framework.Screens;
++using osu.Framework.Testing;
++using osu.Game.Input.Handlers;
++using osu.Game.Online.API;
++using osu.Game.Online.Rooms;
++using osu.Game.Rulesets.UI;
++using osu.Game.Rulesets.Judgements;
++using osu.Game.Rulesets.Objects;
++using osu.Game.Rulesets.Objects.Types;
++using osu.Game.Rulesets.Replays.Types;
++using osu.Game.Screens.Play;
++using osu.Game.Screens.Play.HUD.HitErrorMeters;
++using osuTK;
++
++namespace osu.Game.OsuRL
++{
++    public partial class OsuRLPlayer : SoloPlayer
++    {
++        private readonly OsuRLBridge bridge;
++        private readonly string? outPath;
++        private readonly List<object[]> judgements = new List<object[]>();
++        private readonly List<double[]> clock = new List<double[]>();
++        private double lastSent = double.NegativeInfinity;
++        private string state = "loading";
++        private bool written;
++
++        private readonly bool bridgeInput;
++        private PassThroughInputManager? rulesetInput;
++        private double objectsFrom = double.NegativeInfinity, objectsTo = double.PositiveInfinity;
++        private double lastMeterCheck = double.NegativeInfinity;
++
++        /// <param name="bridgeInput">Gameplay input from the bridge ("input" commands) instead of the mouse; the play
++        /// also goes on when the window is not in front.</param>
++        public OsuRLPlayer(OsuRLBridge bridge, string? outPath, bool bridgeInput = false)
++        {
++            this.bridge = bridge;
++            this.outPath = outPath;
++            this.bridgeInput = bridgeInput;
++        }
++
++        protected override bool PauseOnFocusLost => !bridgeInput;
++
++        // a bot's play is never submitted: no score token, so SoloPlayer skips submitting (and the bridge only starts a
++        // play while the game is logged out, see OsuGame.OsuRL.cs)
++        protected override APIRequest<APIScoreToken>? CreateTokenRequest() => null;
++
++        private void attachBridgeInput()
++        {
++            // the ruleset's own input manager (RulesetInputManager<TAction>), which takes a replay handler in place of the mouse
++            object? manager = null;
++
++            for (var t = DrawableRuleset.GetType(); t != null && manager == null; t = t.BaseType)
++                manager = t.GetProperty("KeyBindingInputManager", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)?.GetValue(DrawableRuleset);
++
++            if (manager is not IHasReplayHandler replayManager || manager is not PassThroughInputManager passThrough)
++                throw new InvalidOperationException("the ruleset's input manager does not take a replay handler");
++
++            Type? rim = manager.GetType();
++            while (rim != null && !(rim.IsGenericType && rim.GetGenericTypeDefinition() == typeof(RulesetInputManager<>)))
++                rim = rim.BaseType;
++            if (rim == null)
++                throw new InvalidOperationException("no RulesetInputManager<TAction>");
++
++            Type action = rim.GetGenericArguments()[0];
++            Array all = Enum.GetValues(action);
++            Array buttons = Array.CreateInstance(action, Math.Min(2, all.Length)); // osu!: LeftButton, RightButton
++            for (int i = 0; i < buttons.Length; i++)
++                buttons.SetValue(all.GetValue(i), i);
++
++            var handler = (ReplayInputHandler)Activator.CreateInstance(typeof(OsuRLInputHandler<>).MakeGenericType(action), buttons)!;
++            handler.GamefieldToScreenSpace = DrawableRuleset.Playfield.GamefieldToScreenSpace;
++            replayManager.ReplayInputHandler = handler;
++            rulesetInput = passThrough;
++            bridge.Input = (IOsuRLInput)handler;
++        }
++
++        public static double Qpc => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
++
++        protected override void LoadComplete()
++        {
++            base.LoadComplete();
++
++            if (bridgeInput)
++                attachBridgeInput();
++
++            // the student's cursor is on screen from just before the first object appears (the longest approach,
++            // AR0's 1800 ms) to a moment after the last one ends
++            var objects = GameplayState.Beatmap.HitObjects;
++            if (objects.Count > 0)
++            {
++                objectsFrom = objects.Min(h => h.StartTime) - 1800;
++                objectsTo = objects.Max(h => h.GetEndTime()) + 200;
++            }
++
++            ScoreProcessor.NewJudgement += onJudgement;
++            ScoreProcessor.HasCompleted.BindValueChanged(c =>
++            {
++                if (c.NewValue)
++                    finish(false);
++            });
++        }
++
++        private void onJudgement(JudgementResult r)
++        {
++            var h = r.HitObject;
++            // StackedPosition (where it is drawn) lives in the osu! ruleset; fall back to the unstacked position
++            object? stacked = h.GetType().GetProperty("StackedPosition")?.GetValue(h);
++            Vector2? pos = stacked is Vector2 v ? v : h is IHasPosition p ? p.Position : null;
++            var row = new object[]
++            {
++                h.StartTime, h.GetType().Name, r.Type.ToString(), Math.Round(r.TimeOffset, 3), Math.Round(r.TimeAbsolute, 3),
++                pos?.X ?? double.NaN, pos?.Y ?? double.NaN, r.IsHit
++            };
++            judgements.Add(row);
++            bridge.Send(new { ev = "judge", t = r.TimeAbsolute, start = h.StartTime, kind = row[1], result = row[2], offset = row[3], hit = r.IsHit });
++        }
++
++        protected override void Update()
++        {
++            base.Update();
++
++            // unpausing hands the mouse back to the ruleset (DrawableRuleset.IsPaused); with bridge input it must not
++            if (rulesetInput != null && rulesetInput.UseParentInput)
++                rulesetInput.UseParentInput = false;
++
++            // lazer shows the ruleset's cursor only while the real mouse hovers the playfield (GlobalCursorDisplay), and
++            // with bridge input nobody is at the mouse: the student's cursor is shown here instead, wherever the mouse is,
++            // but only while the map's objects are on (not over the intro, the skip button or the outro)
++            if (rulesetInput != null && DrawableRuleset.Playfield.Cursor is { } cursor && GameplayClockContainer != null)
++            {
++                double now = GameplayClockContainer.CurrentTime;
++                bool on = !written && now >= objectsFrom && now <= objectsTo;
++                if (on && cursor.State.Value != Visibility.Visible)
++                    cursor.Show();
++                else if (!on && cursor.State.Value == Visibility.Visible)
++                    cursor.Hide();
++            }
++
++            // the hit error bar sits on the bottom edge of the student's frame (when the HUD is shown): not drawn in a
++            // bridge play. Looked for twice a second, as the HUD's skin components load on their own
++            if (rulesetInput != null && Time.Current - lastMeterCheck >= 500)
++            {
++                lastMeterCheck = Time.Current;
++                foreach (var meter in HUDOverlay.ChildrenOfType<HitErrorMeter>())
++                    meter.Alpha = 0;
++            }
++
++            if (GameplayClockContainer == null || written)
++                return;
++
++            setState(GameplayClockContainer.IsPaused.Value ? "paused" : "playing");
++
++            if (state != "playing")
++                return;
++
++            double q = Qpc, t = GameplayClockContainer.CurrentTime;
++            clock.Add(new[] { q, t });
++
++            if (q - lastSent >= 0.002)
++            {
++                lastSent = q;
++                bridge.Send(new { ev = "clock", qpc = q, t });
++            }
++        }
++
++        private void setState(string s)
++        {
++            if (s == state)
++                return;
++
++            state = s;
++            bridge.Send(new { ev = "state", state = s });
++        }
++
++        public override bool OnExiting(ScreenExitEvent e)
++        {
++            finish(true);
++            return base.OnExiting(e);
++        }
++
++        private void finish(bool quit)
++        {
++            if (written)
++                return;
++
++            written = true;
++            if (bridgeInput)
++                bridge.Input = null;
++            setState("done");
++
++            var score = Score.ScoreInfo;
++            var beatmap = GameplayState.Beatmap;
++            var frames = Score.Replay.Frames.OfType<IConvertibleReplayFrame>().Select(f =>
++            {
++                var l = f.ToLegacy(beatmap);
++                return new[] { l.Time, l.MouseX ?? double.NaN, l.MouseY ?? double.NaN, (double)(int)l.ButtonState };
++            }).ToList();
++
++            var result = new
++            {
++                md5 = beatmap.BeatmapInfo.MD5Hash,
++                map = beatmap.BeatmapInfo.ToString(),
++                mods = Score.ScoreInfo.Mods.Select(m => m.Acronym).ToArray(),
++                accuracy = ScoreProcessor.Accuracy.Value,
++                max_combo = ScoreProcessor.HighestCombo.Value,
++                statistics = score.Statistics.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
++                failed = GameplayState.HasFailed,
++                quit = quit && !ScoreProcessor.HasCompleted.Value,
++                judgement_cols = new[] { "start", "kind", "result", "offset", "time", "x", "y", "hit" },
++                judgements,
++                frame_cols = new[] { "time", "x", "y", "buttons" },
++                frames,
++                clock_cols = new[] { "qpc", "t" },
++                clock,
++            };
++
++            string? file = null;
++
++            if (!string.IsNullOrEmpty(outPath))
++            {
++                try
++                {
++                    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
++                    File.WriteAllText(outPath, JsonConvert.SerializeObject(result));
++                    file = outPath;
++                }
++                catch (Exception ex)
++                {
++                    bridge.Send(new { ev = "error", error = $"could not write {outPath}: {ex.Message}" });
++                }
++            }
++
++            bridge.Send(new { ev = "done", file, accuracy = result.accuracy, statistics = result.statistics, quit = result.quit, failed = result.failed });
++        }
++    }
++}
+diff --git a/osu.Game/OsuRL/OsuRLPlayerLoader.cs b/osu.Game/OsuRL/OsuRLPlayerLoader.cs
+new file mode 100644
+index 0000000..dd016bb
+--- /dev/null
++++ b/osu.Game/OsuRL/OsuRLPlayerLoader.cs
+@@ -0,0 +1,20 @@
++// osu-rl (research build, not for upstream): the loader for a play driven over the bridge in the background.
++
++using System;
++using osu.Game.Screens.Play;
++
++namespace osu.Game.OsuRL
++{
++    public partial class OsuRLPlayerLoader : PlayerLoader
++    {
++        public OsuRLPlayerLoader(Func<Player> createPlayer)
++            : base(createPlayer)
++        {
++            // the window may be behind others: start anyway
++            WindowShouldBeActiveForGameplayStart = false;
++        }
++
++        // nobody is at the mouse (it is not the play's input): do not wait for it to rest on the loader or go idle
++        protected override bool ReadyForGameplay => true;
++    }
++}
+diff --git a/osu.Game/OsuRL/OsuRLWatcher.cs b/osu.Game/OsuRL/OsuRLWatcher.cs
+new file mode 100644
+index 0000000..e223afe
+--- /dev/null
++++ b/osu.Game/OsuRL/OsuRLWatcher.cs
+@@ -0,0 +1,153 @@
++// osu-rl (research build, not for upstream): reports any play on screen to the osu-rl bridge (an OsuRLPlayer, or one
++// a person started from song select), and blacks out the beatmap background when asked to.
++//
++// Events (while any player is on screen, at any depth of sub-screen stacks; an OsuRLPlayer sends its own clock):
++//   {"ev":"seat","state":"playing"|"paused","md5":..,"mods":["HD","DT"],"rate":1.5}   on start and on every change
++//   {"ev":"clock","qpc":<s>,"t":<gameplay ms>}                                          every 2 ms of play
++//   {"ev":"live","accuracy":0.98,"combo":120,"misses":1}                               every 0.5 s of play
++//   {"ev":"played","md5":..,"accuracy":..,"max_combo":..,"misses":..,"statistics":{..}} when the player leaves
++
++using System;
++using System.Linq;
++using System.Reflection;
++using osu.Framework.Graphics;
++using osu.Framework.Screens;
++using osuTK.Graphics;
++using osu.Game.Rulesets.Scoring;
++using osu.Game.Screens;
++using osu.Game.Screens.Play;
++
++namespace osu.Game.OsuRL
++{
++    public partial class OsuRLWatcher : Component
++    {
++        private static readonly PropertyInfo clock_property =
++            typeof(Player).GetProperty("GameplayClockContainer", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!;
++
++        private static readonly PropertyInfo score_processor_property =
++            typeof(Player).GetProperty("ScoreProcessor", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!;
++
++        private readonly OsuRLBridge bridge;
++        private readonly Func<ScreenStack> screens;
++
++        private Player? current;
++        private string state = "";
++
++        /// <summary>
++        /// Bridge "setup" "background": false. The beatmap's background black during any play: the vision student
++        /// learnt on a black background, and a set's own image shows through even at 100% dim (one map's image at about
++        /// a third of its brightness took the student to 5% accuracy).
++        /// </summary>
++        public bool HideBackground;
++        private double lastClock = double.NegativeInfinity, lastLive = double.NegativeInfinity;
++
++        public OsuRLWatcher(OsuRLBridge bridge, Func<ScreenStack> screens)
++        {
++            this.bridge = bridge;
++            this.screens = screens;
++        }
++
++        /// <summary>The player on screen, looking into sub-screen stacks.</summary>
++        private static Player? playerIn(IScreen? screen)
++        {
++            for (int depth = 0; screen != null && depth < 8; depth++)
++            {
++                if (screen is Player player)
++                    return player;
++
++                screen = (screen as IHasSubScreenStack)?.SubScreenStack.CurrentScreen;
++            }
++
++            return null;
++        }
++
++        protected override void Update()
++        {
++            base.Update();
++
++            var player = playerIn(screens().CurrentScreen);
++
++            if (player != current)
++            {
++                if (current != null && state != "")
++                    played(current);
++
++                current = player;
++                state = "";
++            }
++
++            if (player == null)
++                return;
++
++            if (HideBackground && player.IsCurrentScreen())
++            {
++                try
++                {
++                    player.ApplyToBackground(b =>
++                    {
++                        if (b.Colour != Color4.Black)
++                        {
++                            b.ClearTransforms(false, nameof(b.Colour)); // Player fades it in from white on entering
++                            b.Colour = Color4.Black;
++                        }
++                    });
++                }
++                catch (InvalidOperationException)
++                {
++                    // current but its background is not there yet (just pushed): next frame
++                }
++            }
++
++            if (clock_property.GetValue(player) is not GameplayClockContainer clock)
++                return;
++
++            string now = clock.IsPaused.Value ? "paused" : "playing";
++
++            if (now != state)
++            {
++                state = now;
++                bridge.Send(new
++                {
++                    ev = "seat",
++                    state,
++                    md5 = player.Beatmap.Value.BeatmapInfo.MD5Hash,
++                    mods = player.Score?.ScoreInfo.Mods.Select(m => m.Acronym).ToArray() ?? Array.Empty<string>(),
++                    rate = clock.GetTrueGameplayRate(),
++                });
++            }
++
++            if (state != "playing")
++                return;
++
++            double q = OsuRLPlayer.Qpc;
++
++            if (player is not OsuRLPlayer && q - lastClock >= 0.002)
++            {
++                lastClock = q;
++                bridge.Send(new { ev = "clock", qpc = q, t = clock.CurrentTime });
++            }
++
++            if (q - lastLive >= 0.5 && score_processor_property.GetValue(player) is ScoreProcessor score)
++            {
++                lastLive = q;
++                bridge.Send(new { ev = "live", accuracy = score.Accuracy.Value, combo = score.Combo.Value, misses = misses(score) });
++            }
++        }
++
++        private static int misses(ScoreProcessor score) => score.Statistics.TryGetValue(HitResult.Miss, out int n) ? n : 0;
++
++        private void played(Player player)
++        {
++            var score = score_processor_property.GetValue(player) as ScoreProcessor;
++            bridge.Send(new
++            {
++                ev = "played",
++                md5 = player.Beatmap.Value.BeatmapInfo.MD5Hash,
++                accuracy = score?.Accuracy.Value,
++                max_combo = score?.HighestCombo.Value,
++                misses = score == null ? (int?)null : misses(score),
++                statistics = score?.Statistics.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
++            });
++        }
++    }
++}

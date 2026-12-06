@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **研究用程式。** 這裡的程式都在模擬器裡打，不會送出任何成績。不要在官方 osu! 伺服器用 bot：這違反規則，對其他玩家也不公平。在真實遊戲裡打的程式沒有公開。
+> **研究用程式。** 模型都在模擬器裡訓練。測試模式只會在本機自己編譯、打過補丁的 osu!lazer 裡打，而且遊戲必須登出，所以不會送出任何東西。不要在官方 osu! 伺服器用 bot：這違反規則，對其他玩家也不公平。在真實遊戲裡做的自我訓練迴圈，以及它微調出來的模型，都沒有公開。
 
 ![osu-rl：會打 osu! 的神經網路，14 首沒看過的譜 99.10%](docs/banner.png)
 
@@ -38,6 +38,8 @@
 | 1. 老師（[`state/`](state/)） | 接下來 3 個物件的位置和時間 | 模擬器，PPO | 26 張沒看過的 ranked 譜 99.0% | ✅ |
 | 2. 學生（[`vision/`](vision/)） | 160×120 灰階畫面 + 游標 | 模擬器，向老師 DAgger | 約 82%：只靠模擬器不夠 | ✅ |
 | 3. 自我訓練迴圈 | 真實遊戲的畫面 | 真的 osu!lazer：打、讓老師標註、再練、晉升 | 14 首沒練過的 6.5–8.9★ 譜 99.10% | ❌ 沒有公開（[原因](#倫理)） |
+
+[測試模式](docs/USAGE.md#test-mode)可以讓公開的學生在本機編譯的 osu!lazer 裡離線打譜，並顯示成績。這些學生只在模擬器裡訓練過，所以在真實遊戲裡遠遠打不到 99%。
 
 完整經過和每個失敗的實驗都在 [最終報告](report/REPORT.md) 和 [研究紀錄](docs/RESEARCH.md)。
 
@@ -82,7 +84,7 @@ python -m tools.fetch_weights
 python -m state.play path/to/map.osu --out replay.osr
 ```
 
-訓練、評估、視覺學生、用 lazer 驗證模擬器，見 [docs/USAGE.md](docs/USAGE.md)（英文）。模擬器涵蓋哪些機制、怎麼驗證、老師的觀察和獎勵，見 [docs/SIMULATOR.md](docs/SIMULATOR.md)（英文）。
+訓練、評估、視覺學生、用 lazer 驗證模擬器，以及測試模式（學生離線打真實遊戲），見 [docs/USAGE.md](docs/USAGE.md)（英文）。模擬器涵蓋哪些機制、怎麼驗證、老師的觀察和獎勵，見 [docs/SIMULATOR.md](docs/SIMULATOR.md)（英文）。
 
 ## 專案結構
 
@@ -91,15 +93,16 @@ python -m state.play path/to/map.osu --out replay.osr
 | [`core/`](core/) | `.osu` 解析、slider 路徑、stacking、隨機譜；`.osr` 寫入 |
 | [`state/`](state/) | 老師：模擬器環境、PPO 訓練、挑 checkpoint、評估、lazer 驗證 |
 | [`vision/`](vision/) | 學生：CPU / GPU 畫面繪製、DAgger 訓練 |
+| [`testmode/`](testmode/) | 測試模式：在網頁上挑譜，讓學生在打過補丁的 lazer 裡離線打，即時看數據和每局分析 |
 | [`tools/`](tools/) | 收集譜面、下載權重、橫幅和示範 GIF、訓練曲線、實驗排程 |
 | [`experiments/`](experiments/) | 每個假設一個設定檔，任何 seed 都能重跑 |
 | [`results/`](results/README.md) | 每次訓練的設定、測試結果、訓練曲線、lazer 判定過的 replay |
-| [`lazer/`](lazer/) | 放進 ppy/osu 的 headless 測試，和遊戲內的「RL Bot」mod |
+| [`lazer/`](lazer/) | 放進 ppy/osu 的 headless 測試、遊戲內的「RL Bot」mod，以及編譯測試模式專用版本的補丁（[`lazer/bridge/`](lazer/bridge/README.md)） |
 | [`report/`](report/REPORT.md)、[`docs/`](docs/) | 最終報告、研究紀錄、使用說明、模擬器說明 |
 
 ## 倫理
 
-不要在官方 osu! 伺服器用 bot 打譜：這違反規則、帳號會被封鎖，對其他玩家也不公平。這個 repo 只有在模擬器裡打的程式，產生的 replay 不會送出任何成績。在真實遊戲裡擷取畫面、送出輸入的程式（第 3 階段）刻意沒有公開。譜面的版權屬於原作者，不收錄在 repo 裡，工具只會下載到本機做研究。
+不要在官方 osu! 伺服器用 bot 打譜：這違反規則、帳號會被封鎖，對其他玩家也不公平。這個 repo 有兩個部分會碰到遊戲。模擬器產生的 replay 不會送出任何成績。測試模式打的是在本機編譯、打過補丁、有自己資料夾的 lazer，而且只要登入就拒絕開打，所以不會連到 osu! 伺服器。有兩樣東西刻意沒有公開：第 3 階段透過虛擬繪圖板打真實遊戲的自我訓練迴圈，以及它微調出來的模型。譜面的版權屬於原作者，不收錄在 repo 裡，工具只會下載到本機做研究。
 
 ## 授權
 

@@ -3,5 +3,7 @@ Third-party code
 The C# files in lazer/ are written against, and partly adapted from, ppy/osu
 (https://github.com/ppy/osu), Copyright (c) ppy Pty Ltd <contact@ppy.sh>,
 licensed under the MIT Licence. Files that carry ppy's header keep it.
+lazer/bridge/osu-rl-bridge.patch is a patch to ppy/osu (commit 845336e);
+the code it adds is under the same MIT Licence.
 The simulator's judgement rules (state/env.py, core/beatmap.py) are
 re-implemented from ppy/osu's source.

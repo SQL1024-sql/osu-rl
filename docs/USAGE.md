@@ -140,3 +140,50 @@ python -m state.verify maps/test/*.osu --model results/20261101-0021-pool120/bes
 ## The RL Bot mod
 
 [`lazer/mod/`](../lazer/mod/README.md) runs the teacher inside osu!lazer as an Automation mod, like Autoplay: the weights are exported to a plain binary (`python -m state.export_weights`) and evaluated in C#, offline.
+
+## Test mode
+
+Test mode is a web page that lets a vision student play maps in the real osu!lazer, offline, and shows what it scored. It runs on Windows only.
+
+1. Build the osu-rl research build of lazer: see [`lazer/bridge/`](../lazer/bridge/README.md). It is a patch on ppy/osu with its own data folder, so it never touches an installed lazer.
+2. Install the Windows screen capture package (`pip install -r requirements.txt` already does this on Windows), and fetch the students with `python -m tools.fetch_weights --only student`. A CUDA GPU is strongly recommended: the student steps at 120 Hz.
+3. Start test mode, then open http://127.0.0.1:8780/:
+
+```bash
+python -m testmode --skin path/to/skin.osk
+```
+
+Test mode starts the game if it is not running. The game must stay **logged out**: the build refuses to play while logged in. Plays are never submitted.
+
+The page lets you:
+
+- **Pick maps:** the 26 test maps, maps downloaded earlier, maps from the Hugging Face library, or any osu.ppy.sh link or beatmap id. For a link or id, the whole set, with its music, is downloaded from a mirror; set `OSU_RL_MIRROR_*` to use another mirror.
+- **Pick a model and mods,** and how many times to play each map.
+- **Watch** the game window, or what the student sees, with live accuracy and judgements taken from the game's own judge events.
+- **Read the results.** Every play is saved to `runs/testmode/results.jsonl`, with:
+  - lazer's accuracy, next to the teacher's accuracy on the same map in the simulator;
+  - misses by kind: no click, cursor off the circle, or cursor on it but still a miss;
+  - hit error and unstable rate, missed slider ends, and step speed;
+  - averages per map and per model.
+
+The game plays in a borderless window and is captured even when other windows cover it. The display has to stay on, because Windows Graphics Capture slows to a few frames per second without one. Test mode keeps the display awake while it runs.
+
+What to expect:
+
+- **The published students were trained in the simulator only.** In the real game they do much worse than in the simulator. For example, the best one (`020-student`) scored 68% on a map the teacher plays at 100%. The students fine-tuned in the real game, which averaged 99.10%, are not published.
+- **The skin matters.** The student learnt on the simulator's plain look ([docs/SIMULATOR.md](SIMULATOR.md#what-the-vision-renderer-imitates)): grey circles with a white rim, small numbers, no background. The skin used in the study is not included, because it was derived from another author's skin. With lazer's default skin, the student plays far worse.
+
+Other options:
+
+| Option | What |
+|---|---|
+| `--port` | The page's port (default 8780) |
+| `--mute` | Leave the game's volume alone in the Windows mixer |
+| `--host 0.0.0.0` | Open the page from other devices on the network; needs `OSU_RL_TESTMODE_TOKEN` (16+ characters), and `?token=<it>` once in the address |
+
+| Environment variable | What |
+|---|---|
+| `OSU_RL_FORK_EXE` | The built `osu!.exe`, if it is not in `../ppy-osu` |
+| `OSU_RL_INSTANCE=N` | Run a second copy beside the first, with its own data folder and bridge port |
+
+`python -m testmode.bridge launch|status|menu` starts the game, prints its state, or sends it back to the main menu.

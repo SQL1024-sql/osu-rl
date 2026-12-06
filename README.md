@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **Research code.** Everything here plays inside a simulator and submits no scores. Never use a bot on the official osu! servers: it breaks the rules and is unfair to other players. The code that played the real game is not published.
+> **Research code.** The models train in a simulator. Test mode plays only a locally built, patched osu!lazer while it is logged out, so it submits nothing. Never use a bot on the official osu! servers: it breaks the rules and is unfair to other players. The self-training loop that played the real game, and the models it fine-tuned, are not published.
 
 ![osu-rl: a neural network that plays osu!, 99.10% accuracy on 14 unseen maps](docs/banner.png)
 
@@ -38,6 +38,8 @@ Reinforcement learning needs tens of millions of steps, which the real game can 
 | 1. Teacher ([`state/`](state/)) | the next 3 objects' positions and timing | the simulator, PPO | 99.0% on 26 unseen ranked maps | ✅ |
 | 2. Student ([`vision/`](vision/)) | 160×120 grayscale frames + cursor | the simulator, DAgger from the teacher | ~82%: the simulator alone was not enough | ✅ |
 | 3. Self-training loop | the real game's screen | real osu!lazer: play, label with the teacher, retrain, promote | 99.10% on 14 unseen 6.5–8.9★ maps | ❌ not published ([why](#ethics)) |
+
+[Test mode](docs/USAGE.md#test-mode) lets a published student play maps in a locally built osu!lazer, offline, and shows what it scored. Those students were trained in the simulator only, so expect far less than 99% there.
 
 The full story, with every failed experiment, is in the [final report](report/REPORT.md) and the [research log](docs/RESEARCH.md) (both in Traditional Chinese).
 
@@ -82,7 +84,7 @@ Let the teacher play a map and write a replay you can open in osu!:
 python -m state.play path/to/map.osu --out replay.osr
 ```
 
-Training, evaluation, the vision student and checking the simulator against lazer are in [docs/USAGE.md](docs/USAGE.md). What the simulator models, how it was validated, and the teacher's observations and rewards are in [docs/SIMULATOR.md](docs/SIMULATOR.md).
+Training, evaluation, the vision student, checking the simulator against lazer, and test mode (a student playing the real game, offline) are in [docs/USAGE.md](docs/USAGE.md). What the simulator models, how it was validated, and the teacher's observations and rewards are in [docs/SIMULATOR.md](docs/SIMULATOR.md).
 
 ## Repository layout
 
@@ -91,15 +93,16 @@ Training, evaluation, the vision student and checking the simulator against laze
 | [`core/`](core/) | `.osu` parsing, slider paths, stacking, random maps; `.osr` writing |
 | [`state/`](state/) | The teacher: simulator environment, PPO training, checkpoint selection, evaluation, lazer verification |
 | [`vision/`](vision/) | The student: CPU/GPU frame rendering, DAgger training |
+| [`testmode/`](testmode/) | Test mode: a web page where a student plays maps in the patched lazer, offline, with live and per-play statistics |
 | [`tools/`](tools/) | Map collection, weight download, banner and demo GIF, training curves, run queue |
 | [`experiments/`](experiments/) | One config per hypothesis, rerunnable with any seed |
 | [`results/`](results/README.md) | Configs, test results, curves and lazer-checked replays of every run |
-| [`lazer/`](lazer/) | Headless tests to drop into ppy/osu, and an in-game "RL Bot" mod |
+| [`lazer/`](lazer/) | Headless tests to drop into ppy/osu, an in-game "RL Bot" mod, and the patch that builds test mode's research build ([`lazer/bridge/`](lazer/bridge/README.md)) |
 | [`report/`](report/REPORT.md), [`docs/`](docs/) | Final report, research log, usage and simulator notes |
 
 ## Ethics
 
-Never use a bot on the official osu! servers: it breaks the rules, gets the account banned, and is unfair to other players. This repository only contains code that plays inside the simulator; its replays submit no scores. The code that captured the real game's screen and sent input (stage 3) is deliberately left out. Beatmaps belong to their mappers and are not included: the tools fetch them for local research use.
+Never use a bot on the official osu! servers: it breaks the rules, gets the account banned, and is unfair to other players. Two parts of this repository touch the game. The simulator's replays submit no scores. Test mode plays a patched lazer, built locally with its own data folder, and that build refuses to play while logged in, so its plays never reach the osu! servers. Two things are deliberately left out: the stage 3 self-training loop, which played the real game through a virtual tablet, and the models it fine-tuned. Beatmaps belong to their mappers and are not included: the tools fetch them for local research use.
 
 ## License
 

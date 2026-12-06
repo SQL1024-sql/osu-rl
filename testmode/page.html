@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>osu-rl test mode</title>
+<style>
+:root{
+  --bg:#0f1115;--panel:#171a21;--panel2:#1d212a;--line:#2a2f3a;--text:#e6e8ec;--muted:#8b93a3;--dim:#7d8597;
+  --accent:#ff6fa8;--great:#5aa9ff;--ok:#5fd38a;--meh:#e8c15a;--miss:#ff5d5d;--tail:#ff9d4d;
+  --r:10px;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(15,17,21,.92);backdrop-filter:blur(8px);z-index:5}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.02em}
+header .model{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--muted);white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.chip.playing i{background:var(--ok);box-shadow:0 0 0 3px rgba(95,211,138,.18)}
+.chip.paused i{background:var(--meh)}
+.chip.error i{background:var(--miss)}
+.btn{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;transition:background .12s,border-color .12s,transform .06s}
+.btn:hover{border-color:#3a4150;background:#232834}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0b12;font-weight:600}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.small{padding:3px 9px;font-size:12px;border-radius:6px}
+.btn:disabled{opacity:.4;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;padding:16px 18px;max-width:1600px;margin:0 auto}
+@media (max-width:1100px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:.04em}
+.card h2 .right{margin-left:auto;display:flex;gap:6px}
+.muted{color:var(--muted)}.dim{color:var(--dim)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+/* now playing */
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px}
+@media (max-width:700px){.now{grid-template-columns:1fr}}
+.now .title{font-size:17px;font-weight:600;line-height:1.3}
+.now .sub{color:var(--muted);font-size:13px;margin-top:2px}
+.bigacc{font-family:var(--mono);font-size:44px;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin-top:10px}
+.bigacc .phase{font-size:20px;color:var(--muted);font-weight:400;letter-spacing:0}
+.bigacc small{font-size:14px;color:var(--muted);font-weight:400;margin-left:8px;letter-spacing:0}
+.progress{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:12px 0 10px}
+.progress div{height:100%;background:var(--accent);width:0;will-change:width}
+.counts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.counts b{font-family:var(--mono);font-weight:600;margin-left:4px}
+.c-great{color:var(--great)}.c-ok{color:var(--ok)}.c-meh{color:var(--meh)}.c-miss{color:var(--miss)}.c-tail{color:var(--tail)}
+.view{width:320px;aspect-ratio:4/3;border-radius:8px;border:1px solid var(--line);background:#000;overflow:hidden}
+.view img{width:100%;height:100%;object-fit:contain;display:block;image-rendering:pixelated}
+[hidden]{display:none!important}
+.empty{color:var(--dim);padding:18px 0;text-align:center}
+.full{grid-column:1/-1}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px}
+.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.screen .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:13px;text-align:center;padding:16px}
+/* tables */
+.tablewrap{overflow-x:auto;overflow-y:auto;max-height:560px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:500;font-size:12px;z-index:1;cursor:default}
+th.sort{cursor:pointer}th.sort:hover{color:var(--text)}
+td.l,th.l{text-align:left}
+td.t,th.t{max-width:0;min-width:12em;width:100%;overflow:hidden;text-overflow:ellipsis}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#1c2029}
+tbody tr.sel{background:#262b37}
+.pos{color:var(--ok)}.neg{color:var(--miss)}
+.tabs{display:flex;gap:4px}
+.tab{padding:3px 10px;border-radius:6px;cursor:pointer;color:var(--muted);font-size:12px;border:1px solid transparent}
+.tab.on{background:var(--panel2);border-color:var(--line);color:var(--text)}
+/* picker */
+label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=number],select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;outline:none}
+input:focus,select:focus{border-color:#4a5263}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{min-width:0}
+.mods{display:flex;gap:4px;flex-wrap:wrap}
+.mod{padding:3px 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:12px;font-family:var(--mono);user-select:none}
+.mod.on{border-color:var(--accent);color:var(--accent)}
+.mod.fixed{opacity:.6;cursor:default}
+.maplist{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.mapitem{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.mapitem:last-child{border-bottom:0}
+.mapitem:hover{background:#1c2029}
+.mapitem .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapitem .m{font-size:11px;color:var(--dim);white-space:nowrap}
+.mapitem .s{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+.mapitem input{margin:0;accent-color:var(--accent)}
+.setbox{border:1px solid var(--line);border-radius:8px;margin-top:8px;padding:10px 12px;background:var(--panel2)}
+.setbox .sethead .n{font-weight:600}
+.setbox .sethead .m{font-size:11px;color:var(--dim);margin-bottom:6px}
+.setbox .mapitem{border-bottom:1px solid var(--line);padding:6px 2px}
+.setbox .mapitem:last-child{border-bottom:0}
+.vol{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid var(--line);border-radius:99px;background:var(--panel2)}
+.vol button{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:color .15s,background .15s}
+.vol button:hover{color:var(--text);background:#2a303c}
+.vol input[type=range]{width:110px;accent-color:var(--accent);cursor:pointer;padding:0;border:0;background:transparent}
+.vol .pct{font-family:var(--mono);font-size:12px;color:var(--muted);width:34px;text-align:right}
+.vol .cap{font-size:11px;color:var(--meh);white-space:nowrap}
+.stack{display:grid}.stack > *{grid-area:1/1;min-width:0}
+.chip i{transition:background .25s,box-shadow .25s}
+.flowr{width:100%;accent-color:var(--accent);padding:0;border:0;background:transparent;cursor:pointer}
+.badge{font-size:10px;padding:1px 6px;border-radius:4px;background:#2b2230;color:var(--accent);margin-left:4px}
+.queue .qi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)}
+.queue .qi:last-child{border-bottom:0}
+.queue .qi .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue .qi .m{font-size:11px;color:var(--dim)}
+.queue .acts{display:flex;gap:3px;align-items:center}
+.log{overflow-wrap:anywhere;font-family:var(--mono);font-size:11.5px;color:var(--muted);max-height:220px;overflow:auto;white-space:pre-wrap;line-height:1.5}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);background:#2a1d24;border:1px solid var(--accent);color:var(--text);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.ok{background:#17261d;border-color:var(--ok)}
+canvas{width:100%;display:block}
+.detail .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:6px 0 12px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stat .k{font-size:11px;color:var(--muted)}
+.stat .v{font-family:var(--mono);font-size:17px;font-weight:600;margin-top:2px}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin:4px 0 2px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:var(--c);vertical-align:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>osu-rl test mode</h1>
+  <span class="chip" id="state"><i></i><span>connecting</span></span>
+  <span class="model" id="loaded"></span>
+  <span class="spacer"></span>
+  <div class="vol" title="Game volume (this game in the Windows volume mixer: nothing appears in the game)">
+    <button id="volIcon" aria-label="Mute"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path id="volWave1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="volWave2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path id="volX" d="m16 9 5 6m0-6-5 6" hidden/></svg></button>
+    <input type="range" id="volRange" min="0" max="100" step="1" value="0" aria-label="Game volume">
+    <span class="pct" id="volPct">—</span>
+    <span class="cap" id="volCap" hidden></span>
+    <button id="volRestart" title="The game started at a lower volume: close it, and the next map starts it at full volume" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+  </div>
+  <button class="btn" id="pauseBtn">Pause</button>
+  <button class="btn" id="skipBtn">Skip this map</button>
+</header>
+
+<main>
+<div>
+  <section class="card">
+    <h2>Game<span class="right"><button class="btn small" id="videoBtn">Game window</button><button class="btn small" id="viewBtn">Student view</button></span></h2>
+    <div class="screen" id="screen"><img id="video" alt="The game window" hidden><div class="ph" id="videoPh">The game window shows up once a map starts</div></div>
+    <div class="stack">
+    <div class="now" id="nowBox" hidden><div>
+        <div class="title" id="nTitle"></div><div class="sub" id="nSub"></div>
+        <div class="bigacc"><span id="nAcc"></span><small id="nTeacher"></small></div>
+        <div class="progress"><div id="nBar"></div></div>
+        <div class="muted num" style="font-size:12px;margin-bottom:8px"><span id="nTime"></span><span id="nCombo"></span></div>
+        <div class="counts">
+          <span class="c-great">300<b id="cGreat"></b></span><span class="c-ok">100<b id="cOk"></b></span>
+          <span class="c-meh">50<b id="cMeh"></b></span><span class="c-miss">Miss<b id="cMiss"></b></span>
+          <span class="c-tail">slider ends<b id="cTail"></b></span><span class="muted">tick<b id="cTick"></b></span>
+          <span class="muted">UR<b id="cUr"></b></span><span class="muted">mean offset<b id="cOff"></b></span>
+        </div></div>
+      <div class="view" id="viewBox"><img id="viewImg" alt="What the student sees" hidden></div>
+    </div>
+    <div class="empty" id="nowEmpty">Nothing playing. Pick maps on the right: the queue starts as soon as it has one.</div>
+    </div>
+  </section>
+</div>
+
+<div>
+  <section class="card">
+    <h2>Pick maps</h2>
+    <label class="f">Model</label>
+    <select id="model"></select>
+    <div class="row" style="margin-top:6px"><input type="text" id="modelPath" placeholder="or the path of any .pt (optional)"></div>
+    <div class="row" style="margin-top:10px;align-items:flex-end">
+      <div style="flex:1"><label class="f" style="margin-top:0">Mod</label><div class="mods" id="mods"></div></div>
+      <div style="width:80px"><label class="f" style="margin-top:0">Times</label><input type="number" id="repeat" value="1" min="1" max="50"></div>
+    </div>
+
+    <label class="f">osu! link or id (the whole set is downloaded from a mirror, with its music)</label>
+    <div class="row"><input type="text" id="link" placeholder="https://osu.ppy.sh/beatmapsets/…"><button class="btn" id="linkBtn">Find</button></div>
+    <div class="setbox" id="setbox" hidden>
+      <div class="sethead"><div class="n" id="setTitle"></div><div class="m" id="setMeta"></div></div>
+      <div id="diffs"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:8px;gap:6px">
+        <button class="btn small" id="setCancel">Cancel</button>
+        <button class="btn primary small" id="setAdd" disabled>Add to queue</button>
+      </div>
+    </div>
+
+    <label class="f">Maps on this machine</label>
+    <div class="row">
+      <input type="text" id="q" placeholder="Search title / difficulty">
+      <select id="group" style="width:150px"></select>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <input type="number" id="smin" placeholder="Min ★" step="0.1" style="width:50%">
+      <input type="number" id="smax" placeholder="Max ★" step="0.1" style="width:50%">
+    </div>
+    <div class="maplist" id="maplist"></div>
+    <div class="row" style="margin-top:8px;justify-content:space-between">
+      <span class="muted" id="selInfo" style="font-size:12px">None selected</span>
+      <span class="row">
+        <button class="btn small" id="clearSel">Clear selection</button>
+        <button class="btn primary" id="addBtn" disabled>Add to queue</button>
+      </span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Queue <span class="muted num" id="qcount"></span><span class="right"><button class="btn small" id="clearQ">Clear</button></span></h2>
+    <div class="queue" id="queue"><div class="empty">Empty</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Between maps</h2>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">After a map: results → song select (scrolled to the next map) → play</div>
+    <label class="f">Time on the results <span class="num" id="flowResultsV"></span></label>
+    <input type="range" id="flowResults" min="0" max="30" step="1" class="flowr">
+    <label class="f">Time on song select <span class="num" id="flowSelectV"></span></label>
+    <input type="range" id="flowSelect" min="0" max="30" step="1" class="flowr">
+  </section>
+
+  <section class="card">
+    <h2>Log</h2>
+    <div class="log" id="log"></div>
+  </section>
+</div>
+<div class="full">
+  <section class="card">
+    <h2>Results
+      <span class="tabs" id="rtabs">
+        <span class="tab on" data-t="plays">Plays</span>
+        <span class="tab" data-t="maps">Map × model</span>
+        <span class="tab" data-t="models">Models</span>
+      </span>
+      <span class="right"><input type="text" id="rfilter" placeholder="Filter by map or model" style="width:200px;padding:3px 8px"></span>
+    </h2>
+    <div class="tablewrap" id="results"><div class="empty">No results yet</div></div>
+  </section>
+
+  <section class="card detail" id="detail" hidden>
+    <h2 id="dtitle">This play</h2>
+    <div id="dbody"></div>
+  </section>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (x, d=2) => x == null ? "—" : (x*100).toFixed(d) + "%";
+const fmt = (x, d=1) => x == null ? "—" : Number(x).toFixed(d);
+const sgn = (x, d=2) => x == null ? "—" : (x >= 0 ? "+" : "") + x.toFixed(d);
+const mmss = ms => { if (ms == null) return "—"; const s = Math.max(0, Math.round(ms/1000)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
+let LIB = [], MODELS = [], MODS = [], STATE = null, RESULTS = [], selected = new Set(), modsOn = new Set(["NF"]);
+let rtab = "plays", rsort = {k:"no", d:-1}, selPlay = null, viewOn = localStorage.viewOn !== "0", lastResultCount = -1;
+
+function toast(msg, ok=false){ const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (ok ? " ok" : ""); clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 2600); }
+async function api(path, body){
+  const r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || r.status);
+  return d;
+}
+
+/* ---------------- library & picker ---------------- */
+async function loadLib(){
+  const d = await api("/api/library"); LIB = d.maps; MODS = d.mods;
+  const groups = [...new Set(LIB.map(m => m.group))];
+  const order = g => g.startsWith("26") ? 0 : g.startsWith("downloaded") ? 1 : 2;
+  groups.sort((a,b) => order(a) - order(b) || b.localeCompare(a, "en", {numeric:true}));
+  $("#group").innerHTML = `<option value="">All (${LIB.length})</option>` + groups.map(g => `<option>${esc(g)}</option>`).join("");
+  if (groups.length) $("#group").value = groups[0];
+  $("#mods").innerHTML = MODS.map(m => `<span class="mod ${modsOn.has(m) ? "on" : ""} ${m === "NF" ? "fixed" : ""}" data-m="${m}">${m}</span>`).join("");
+  renderMaps();
+}
+async function loadModels(){
+  const d = await api("/api/models"); MODELS = d.models;
+  const keep = $("#model").value;
+  $("#model").innerHTML = MODELS.length ? MODELS.map(m => `<option value="${esc(m.path)}">${esc(m.label)}</option>`).join("")
+    : `<option value="">no models: python -m tools.fetch_weights --only student</option>`;
+  if (keep && MODELS.some(m => m.path === keep)) $("#model").value = keep;
+}
+function filteredMaps(){
+  const q = $("#q").value.trim().toLowerCase(), g = $("#group").value;
+  const lo = parseFloat($("#smin").value), hi = parseFloat($("#smax").value);
+  return LIB.filter(m => (!g || m.group === g)
+    && (!q || m.title.toLowerCase().includes(q) || (m.beatmap_id && String(m.beatmap_id) === q))
+    && (isNaN(lo) || (m.stars ?? -1) >= lo) && (isNaN(hi) || (m.stars ?? 99) <= hi));
+}
+function renderMaps(){
+  const list = filteredMaps(), shown = list.slice(0, 300);
+  $("#maplist").innerHTML = shown.length ? shown.map(m => `
+    <div class="mapitem" data-p="${esc(m.path)}">
+      <input type="checkbox" ${selected.has(m.path) ? "checked" : ""}>
+      <div><div class="n" title="${esc(m.title)}">${esc(m.title)}</div>
+        <div class="m">${esc(m.group)}${m.seconds ? " · " + mmss(m.seconds*1000) : ""}${m.ar ? " · AR" + m.ar : ""}${m.cs ? " CS" + m.cs : ""}</div></div>
+      <div class="s">${m.stars != null ? m.stars.toFixed(2) + "★" : ""}</div>
+    </div>`).join("") + (list.length > shown.length ? `<div class="empty">${list.length - shown.length} more: narrow the search</div>` : "")
+    : `<div class="empty">No maps match</div>`;
+  updateSel();
+}
+function updateSel(){
+  $("#selInfo").textContent = selected.size ? `${selected.size} selected` : "None selected";
+  $("#addBtn").disabled = !selected.size;
+}
+$("#maplist").addEventListener("click", e => {
+  const it = e.target.closest(".mapitem"); if (!it) return;
+  const p = it.dataset.p, cb = it.querySelector("input");
+  if (e.target !== cb) cb.checked = !cb.checked;
+  cb.checked ? selected.add(p) : selected.delete(p); updateSel();
+});
+["#q","#group","#smin","#smax"].forEach(s => $(s).addEventListener("input", renderMaps));
+$("#mods").addEventListener("click", e => {
+  const m = e.target.closest(".mod"); if (!m || m.dataset.m === "NF") return;
+  const k = m.dataset.m; modsOn.has(k) ? modsOn.delete(k) : modsOn.add(k);
+  const clash = {HR:"EZ", EZ:"HR", DT:"HT", HT:"DT"}; if (modsOn.has(k) && clash[k]) modsOn.delete(clash[k]);
+  document.querySelectorAll(".mod").forEach(el => el.classList.toggle("on", modsOn.has(el.dataset.m)));
+});
+$("#clearSel").onclick = () => { selected.clear(); renderMaps(); };
+const chosenModel = () => $("#modelPath").value.trim() || $("#model").value;
+const opts = () => ({model: chosenModel(), mods: [...modsOn], repeat: parseInt($("#repeat").value) || 1});
+$("#addBtn").onclick = async () => {
+  try {
+    const d = await api("/api/queue", {paths:[...selected], ...opts()});
+    toast(`Added ${d.added}`, true); selected.clear(); renderMaps(); poll();
+  } catch (e) { toast(e.message); }
+};
+let SET = null, setSel = new Set();
+$("#linkBtn").onclick = async () => {
+  const v = $("#link").value.trim(); if (!v) return;
+  $("#linkBtn").disabled = true; $("#linkBtn").textContent = "Finding…";
+  try {
+    SET = await api("/api/set", {q:v});
+    setSel = new Set(SET.chosen ? [SET.chosen] : []);  // the difficulty the link points at, if it names one
+    renderSet();
+  } catch (e) { toast(e.message); }
+  finally { $("#linkBtn").disabled = false; $("#linkBtn").textContent = "Find"; }
+};
+function renderSet(){
+  reveal("#setbox", !!SET); if (!SET) return;
+  $("#setTitle").textContent = `${SET.artist} - ${SET.title}`;
+  $("#setMeta").textContent = `mapped by ${SET.creator ?? "?"} · ${SET.status ?? ""} · ${SET.diffs.length} difficulties`;
+  $("#diffs").innerHTML = SET.diffs.map(d => `
+    <div class="mapitem" data-id="${d.id}">
+      <input type="checkbox" ${setSel.has(d.id) ? "checked" : ""}>
+      <div><div class="n">${esc(d.version)}</div>
+        <div class="m">${mmss(d.length*1000)} · CS${d.cs ?? "?"} AR${d.ar ?? "?"} OD${d.od ?? "?"}${d.bpm ? " · " + Math.round(d.bpm) + " BPM" : ""}</div></div>
+      <div class="s">${d.stars.toFixed(2)}★</div>
+    </div>`).join("");
+  $("#setAdd").disabled = !setSel.size;
+  $("#setAdd").textContent = setSel.size ? `Add to queue (${setSel.size})` : "Add to queue";
+}
+$("#diffs").addEventListener("click", e => {
+  const it = e.target.closest(".mapitem"); if (!it) return;
+  const id = +it.dataset.id, cb = it.querySelector("input");
+  if (e.target !== cb) cb.checked = !cb.checked;
+  cb.checked ? setSel.add(id) : setSel.delete(id);
+  $("#setAdd").disabled = !setSel.size;
+  $("#setAdd").textContent = setSel.size ? `Add to queue (${setSel.size})` : "Add to queue";
+});
+$("#setCancel").onclick = () => { SET = null; renderSet(); };
+$("#setAdd").onclick = async () => {
+  const ids = SET.diffs.filter(d => setSel.has(d.id)).map(d => d.id);  // easiest first
+  $("#setAdd").disabled = true; $("#setAdd").textContent = "Downloading…";
+  try {
+    const d = await api("/api/queue", {set_id:SET.set_id, beatmaps:ids, ...opts()});
+    toast(`Added ${d.added}`, true); SET = null; $("#link").value = ""; renderSet(); loadLib(); poll();
+  } catch (e) { toast(e.message); renderSet(); }
+};
+$("#link").addEventListener("keydown", e => { if (e.key === "Enter") $("#linkBtn").click(); });
+
+/* ---------------- state ---------------- */
+const STATES = {idle:"idle", playing:"playing", loading:"getting ready", paused:"paused", error:"error", starting:"starting"};
+async function poll(){
+  let s; try { s = await api("/api/state"); } catch (e) { setChip("error", "cannot reach the test mode"); return; }
+  STATE = s;
+  const st = s.paused && s.now == null && s.queue.length ? "paused" : s.state;
+  setChip(st, (STATES[st] || st) + (s.paused && s.now ? " (pausing after this map)" : ""));
+  const m = s.model && MODELS.find(x => x.path === s.model);
+  $("#loaded").textContent = s.model ? "loaded: " + (m ? m.label : s.model) : "";
+  swapText("#pauseBtn", s.paused ? "Resume" : "Pause");
+  $("#pauseBtn").classList.toggle("primary", s.paused && s.queue.length > 0);
+  $("#skipBtn").disabled = !s.now;
+  renderNow(s); renderQueue(s); renderVideo(s);
+  const log = $("#log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  const text = s.log.join("\n"); if (log.textContent !== text) log.textContent = text; if (atEnd) log.scrollTop = log.scrollHeight;
+  if (s.results !== lastResultCount || (s.teacher_pending === 0 && STATE._tp)) { lastResultCount = s.results; loadResults(); }
+  STATE._tp = s.teacher_pending;
+}
+function setChip(cls, text){ const c = $("#state"); c.className = "chip " + cls; swapText(c.querySelector("span"), text); }
+/* motion: nothing on this page switches without a short animation (enter 220 ms ease-out, leave 160 ms ease-in) */
+const EASE = "cubic-bezier(.2,.8,.2,1)", REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ENTER = REDUCE ? [{opacity:0},{opacity:1}] : [{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}];
+const LEAVE = REDUCE ? [{opacity:1},{opacity:0}] : [{opacity:1, transform:"none"},{opacity:0, transform:"translateY(-4px)"}];
+function after(anim, ms, fn){  // fn once the animation ends, or after ms anyway (a hidden tab
+  let done = false;                 // pauses animations: the page still ends up right)
+  const f = () => { if (!done) { done = true; fn(); } };
+  anim.onfinish = f; setTimeout(f, ms + 80);
+}
+function reveal(el, on){  // shows / hides an element ([hidden]) with a fade
+  if (typeof el === "string") el = $(el);
+  if (on) {
+    if (el._leave) { el._leave.cancel(); el._leave = null; el.hidden = false; return; }
+    if (!el.hidden) return;
+    el.hidden = false; el.animate(ENTER, {duration:220, easing:EASE});
+  } else {
+    if (el.hidden || el._leave) return;
+    const a = el._leave = el.animate(LEAVE, {duration:160, easing:"ease-in"});
+    after(a, 160, () => { if (el._leave === a) { a.cancel(); el.hidden = true; el._leave = null; } });
+  }
+}
+function swapText(el, v){  // a text that changes now and then (a title): out, then in
+  if (typeof el === "string") el = $(el);
+  v = String(v ?? "");
+  if (el._to === undefined) { el._to = v; el.textContent = v; return; }
+  if (el._to === v) return;
+  el._to = v;
+  el._out?.cancel();
+  const out = el._out = el.animate([{opacity:1},{opacity:0}], {duration:110, easing:"ease-in"});
+  after(out, 110, () => { if (el._out !== out) return; out.cancel(); el._out = null; el.textContent = el._to; el.animate(ENTER, {duration:200, easing:EASE}); });
+}
+function tween(el, to, fmt, ms=380){  // a number that eases to its new value
+  const from = el._num ?? to; el._num = to;
+  cancelAnimationFrame(el._raf);
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 3;
+    el.textContent = fmt(from + (to - from) * e); if (k < 1) el._raf = requestAnimationFrame(step); };
+  el._raf = requestAnimationFrame(step);
+}
+const setText = (id, v) => { const el = document.getElementById(id); v = String(v); if (el.textContent !== v) el.textContent = v; };
+let prog = {key:null, t:null, at:0, rate:1, len:null, shown:0};
+/* live numbers: /api/live sends them the moment each judgement comes in; the poll only fills in the rest (and never
+   puts back older numbers than the stream already showed) */
+let CUR = null, LIVE = null;
+function bestLive(n){
+  return LIVE && LIVE.id === n.id && (LIVE.live.judged ?? 0) >= (n.live?.judged ?? 0) ? LIVE.live : (n.live || {});
+}
+function applyLive(n, L){
+  const acc = $("#nAcc");
+  if (L.accuracy == null) { acc._num = undefined; acc.classList.add("phase"); swapText(acc, n.phase); }
+  else if (acc.classList.contains("phase")) {  // the phase line gives way to the number
+    acc.classList.remove("phase"); acc._to = undefined; acc._num = L.accuracy; acc.textContent = pct(L.accuracy);
+    acc.animate(ENTER, {duration:220, easing:EASE});
+  } else tween(acc, L.accuracy, x => pct(x), 120);
+  setText("nCombo", n.phase_left != null ? ` · ${n.phase === "results" ? "song select" : "play"} in ${Math.ceil(n.phase_left)} s`
+    : L.combo != null ? ` · combo ${L.combo} (max ${L.max_combo})` : "");
+  setText("cGreat", L.great ?? 0); setText("cOk", L.ok ?? 0); setText("cMeh", L.meh ?? 0); setText("cMiss", L.miss ?? 0);
+  setText("cTail", L.tail_miss ?? 0); setText("cTick", L.tick_miss ?? 0); setText("cUr", fmt(L.ur));
+  setText("cOff", L.mean_offset != null ? sgn(L.mean_offset, 1) + " ms" : "—");
+}
+function openLive(){
+  const es = new EventSource("/api/live");
+  es.onmessage = e => {
+    const d = JSON.parse(e.data); if (!d) return;
+    LIVE = d;
+    if (CUR && CUR.id === d.id) {
+      applyLive(CUR, d.live);
+      if (d.game_ms != null) { prog.t = d.game_ms; prog.at = performance.now(); }
+    }
+  };
+  es.onerror = () => { es.close(); setTimeout(openLive, 2000); };  // the server restarted: again in 2 s
+}
+function renderNow(s){
+  const n = s.now; CUR = n;
+  reveal("#nowBox", !!n); reveal("#nowEmpty", !n);
+  if (!n) {
+    prog.key = null;
+    swapText("#nowEmpty", s.queue.length ? (s.paused ? "Paused: press Resume to play the queue" : "Getting the next map ready…") : "Nothing playing. Pick maps on the right: the queue starts as soon as it has one.");
+    return;
+  }
+  swapText("#nTitle", n.title);
+  swapText("#nSub", `${n.model_label} · ${n.mods.join("")} · ${n.group || ""}${n.stars ? " · " + n.stars.toFixed(2) + "★" : ""}`);
+  swapText("#nTeacher", n.teacher != null ? "teacher " + pct(n.teacher) : "");
+  CUR = n; applyLive(n, bestLive(n));
+  // the progress bar runs on between polls at the game's speed (DT 1.5x), never backwards within a play
+  const key = n.id + ":" + n.started;
+  if (key !== prog.key) prog = {key, t:null, at:0, rate:1, len:null, shown:0};
+  prog.len = n.length_ms; prog.rate = n.rate || 1;
+  if (n.game_ms != null) { prog.t = n.game_ms; prog.at = performance.now(); }
+  // what the student sees (its newest input frame, MJPEG), opened once the play starts and left open: never redrawn,
+  // so it does not flicker
+  const img = $("#viewImg"), want = viewOn && n.phase === "playing";
+  reveal("#viewBox", viewOn);
+  if (want && !img.dataset.on) { img.dataset.on = "1"; img.src = `/view.mjpg?t=${Date.now()}`; }
+  reveal(img, !!img.getAttribute("src"));  // no empty image box before the stream is open
+}
+function tickProgress(){
+  if (prog.key && prog.len) {
+    let t = prog.t == null ? 0 : prog.t + (performance.now() - prog.at) * prog.rate;
+    t = Math.max(prog.shown, Math.min(prog.len, t)); prog.shown = t;
+    $("#nBar").style.width = (Math.max(0, t) / prog.len * 100).toFixed(2) + "%";
+    setText("nTime", `${mmss(t)} / ${mmss(prog.len)}`);
+  } else { $("#nBar").style.width = "0%"; if (prog.key) setText("nTime", "—"); }  // between maps: nothing played yet
+  requestAnimationFrame(tickProgress);
+}
+requestAnimationFrame(tickProgress);
+let videoOn = localStorage.videoOn !== "0", videoLive = false;
+function renderVideo(s){
+  const live = videoOn && s.video, img = $("#video");
+  if (live && !videoLive) img.src = "/video.mjpg?" + Date.now();
+  if (!live && videoLive) img.removeAttribute("src");  // closes the stream: nothing is grabbed or encoded
+  videoLive = live;
+  reveal(img, live); reveal("#videoPh", !live);
+  swapText("#videoPh", !videoOn ? "The game window is off (turn it on with \"Game window\" above)" : "The game window shows up once a map starts");
+}
+$("#videoBtn").onclick = () => { videoOn = !videoOn; localStorage.videoOn = videoOn ? "1" : "0"; $("#videoBtn").classList.toggle("primary", videoOn); if (STATE) renderVideo(STATE); };
+$("#videoBtn").classList.toggle("primary", videoOn);
+$("#video").onerror = () => { videoLive = false; };  // the server restarted: the next poll opens it again
+$("#viewImg").onerror = () => { const img = $("#viewImg"); img.removeAttribute("src"); setTimeout(() => delete img.dataset.on, 2000); };  // try again
+let queueSig = "";
+/* the pauses between two maps (seconds on the results, then on song select): saved 300 ms after the slider stops */
+let flowTimer = null;
+const flowShow = f => { $("#flowResults").value = f.results_s; $("#flowSelect").value = f.select_s;
+  setText("flowResultsV", f.results_s + " s"); setText("flowSelectV", f.select_s + " s"); };
+api("/api/flow").then(flowShow).catch(() => {});
+["#flowResults", "#flowSelect"].forEach(id => $(id).addEventListener("input", () => {
+  const f = {results_s: +$("#flowResults").value, select_s: +$("#flowSelect").value};
+  flowShow(f); clearTimeout(flowTimer);
+  flowTimer = setTimeout(() => api("/api/flow", f).then(() => toast("Saved", true)).catch(e => toast(e.message)), 300);
+}));
+/* volume: the game's volume in the Windows mixer (nothing appears in the game); sent while dragging, at most every 80 ms */
+let VOL = null, volDragging = false, volTimer = null, volBefore = 0.3;
+const volShow = lv => { $("#volRange").value = Math.round(lv * 100); setText("volPct", Math.round(lv * 100) + "%");
+  const off = lv <= 0.001; $("#volX").hidden = !off; $("#volWave1").style.opacity = off ? 0 : 1; $("#volWave2").style.opacity = off ? 0 : lv > 0.5 ? 1 : .35; };
+async function loadVolume(){
+  try { VOL = await api("/api/volume"); } catch (e) { return; }
+  if (!volDragging) volShow(VOL.level);
+  const capped = VOL.max < 1;
+  swapText("#volCap", capped ? `max ${Math.round(VOL.max * 100)}%` : ""); reveal("#volCap", capped); reveal("#volRestart", capped);
+}
+function sendVolume(lv){
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => api("/api/volume", {level: lv}).then(r => { if (VOL) VOL.level = r.level; }).catch(e => toast(e.message)), 80);
+}
+$("#volRange").addEventListener("input", e => { volDragging = true; const lv = e.target.value / 100; volShow(lv); sendVolume(lv); });
+$("#volRange").addEventListener("change", () => { volDragging = false; });
+$("#volIcon").onclick = () => {
+  const cur = $("#volRange").value / 100;
+  const lv = cur > 0.001 ? (volBefore = cur, 0) : (volBefore || 0.3);
+  const from = cur, t0 = performance.now();  // the slider glides there
+  const step = now => { const k = Math.min(1, (now - t0) / 220), e = 1 - (1 - k) ** 3; volShow(from + (lv - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step); sendVolume(lv);
+};
+$("#volRestart").onclick = async () => {
+  if (!confirm("Close the game? The next map starts it again at full game volume.")) return;
+  try { await api("/api/restart_game", {}); toast("The game is closed: the next map starts it again", true); loadVolume(); } catch (e) { toast(e.message); }
+};
+function renderQueue(s){
+  const sig = JSON.stringify(s.queue.map(q => [q.id, q.teacher]));
+  if (sig === queueSig) return;  // drawn again only when it changed (buttons stay put under the mouse)
+  queueSig = sig;
+  swapText("#qcount", s.queue.length ? String(s.queue.length) : "");
+  const box = $("#queue");
+  const before = new Map([...box.querySelectorAll(".qi")].map(el => [el.dataset.id, el.getBoundingClientRect().top]));
+  const ids = new Set(s.queue.map(q => String(q.id)));
+  const gone = [...box.querySelectorAll(".qi")].filter(el => !ids.has(el.dataset.id));
+  const draw = () => {
+    const wasEmpty = !before.size;
+    box.innerHTML = s.queue.length ? s.queue.map((q, i) => `
+    <div class="qi" data-id="${q.id}"><div><div class="n" title="${esc(q.title)}">${i+1}. ${esc(q.title)}</div>
+      <div class="m">${esc(q.model_label)} · ${q.mods.join("")}${q.stars ? " · " + q.stars.toFixed(2) + "★" : ""}${q.teacher != null ? " · teacher " + pct(q.teacher,1) : ""}</div></div>
+      <div class="acts"><button class="btn small" data-a="top" data-id="${q.id}" title="To the front">⇡</button>
+        <button class="btn small" data-a="up" data-id="${q.id}" title="Up">↑</button>
+        <button class="btn small" data-a="down" data-id="${q.id}" title="Down">↓</button>
+        <button class="btn small" data-a="rm" data-id="${q.id}" title="Remove">✕</button></div></div>`).join("")
+    : `<div class="empty">Empty</div>`;
+    box.querySelectorAll(".qi").forEach((el, k) => {
+      const was = before.get(el.dataset.id);
+      if (was === undefined) el.animate(ENTER, {duration:240, easing:EASE, delay: wasEmpty ? Math.min(k, 8) * 30 : 0, fill:"backwards"});
+      else { const dy = was - el.getBoundingClientRect().top;
+        if (dy && !REDUCE) el.animate([{transform:`translateY(${dy}px)`},{transform:"none"}], {duration:260, easing:EASE}); }
+    });
+    if (!s.queue.length) box.firstElementChild.animate(ENTER, {duration:220, easing:EASE});
+  };
+  if (gone.length) {  // the rows that left fade out first
+    let drawn = false; const once = () => { if (!drawn) { drawn = true; draw(); } };
+    gone.forEach(el => el.animate(LEAVE, {duration:160, easing:"ease-in", fill:"forwards"}));
+    setTimeout(once, 180);
+  } else draw();
+}
+$("#queue").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = +b.dataset.id, a = b.dataset.a;
+  try { a === "rm" ? await api("/api/remove", {id}) : await api("/api/move", {id, step: a === "top" ? "top" : a === "up" ? -1 : 1}); poll(); }
+  catch (er) { toast(er.message); }
+});
+$("#clearQ").onclick = async () => { if (!STATE?.queue.length || !confirm(`Remove all ${STATE.queue.length} maps from the queue?`)) return; await api("/api/clear", {}); poll(); };
+$("#pauseBtn").onclick = async () => { await api("/api/pause", {paused: !STATE?.paused}); poll(); };
+$("#skipBtn").onclick = async () => { await api("/api/skip", {}); toast("Skipped", true); poll(); };
+$("#viewBtn").onclick = () => { viewOn = !viewOn; localStorage.viewOn = viewOn ? "1" : "0"; $("#viewBtn").classList.toggle("primary", viewOn); if (!viewOn) { $("#viewImg").removeAttribute("src"); delete $("#viewImg").dataset.on; } poll(); };
+$("#viewBtn").classList.toggle("primary", viewOn);
+
+/* ---------------- results ---------------- */
+async function loadResults(){ try { RESULTS = (await api("/api/results")).results; renderResults(); } catch (e) {} }
+document.querySelectorAll("#rtabs .tab").forEach(t => t.onclick = () => {
+  rtab = t.dataset.t; document.querySelectorAll("#rtabs .tab").forEach(x => x.classList.toggle("on", x === t)); renderResults();
+});
+$("#rfilter").addEventListener("input", () => renderResults());
+const scored = r => r.accuracy != null;
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+function rfilter(rows){ const q = $("#rfilter").value.trim().toLowerCase(); return q ? rows.filter(r => (r.title + " " + r.model_label).toLowerCase().includes(q)) : rows; }
+function sortRows(rows, cols){
+  const c = cols.find(c => c.k === rsort.k); if (!c) return rows;
+  const v = r => c.v ? c.v(r) : r[c.k];
+  return rows.slice().sort((a, b) => { const x = v(a), y = v(b); return (x == null) - (y == null) || (x < y ? -1 : x > y ? 1 : 0) * rsort.d; });
+}
+function table(cols, rows, rowAttr){
+  return `<table><thead><tr>${cols.map(c => `<th class="${c.l ? "l" : ""} ${c.t ? "t" : ""} ${c.v || c.k ? "sort" : ""}" data-k="${c.k}">${c.h}${rsort.k === c.k ? (rsort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r => `<tr ${rowAttr ? rowAttr(r) : ""}>${cols.map(c => `<td class="${c.l ? "l" : ""} ${c.t ? "t" : ""} ${c.cls ? c.cls(r) : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function renderResults(){
+  const el = $("#results");
+  if (!RESULTS.length) { el.innerHTML = `<div class="empty">No results yet</div>`; return; }
+  let html;
+  if (rtab === "plays") {
+    const N = r => r.numbers || {};
+    const cols = [
+      {k:"no", h:"#", f:r => r.no},
+      {k:"time", h:"Time", l:1, f:r => esc((r.time || "").slice(5, 16))},
+      {k:"title", h:"Map", l:1, t:1, f:r => `<span title="${esc(r.title)}">${esc(r.title)}</span>`},
+      {k:"stars", h:"★", f:r => r.stars != null ? r.stars.toFixed(2) : "—"},
+      {k:"model_label", h:"Model", l:1, f:r => esc(r.model_label) + (r.mods && r.mods.join() !== "NF" ? ` <span class="badge">${r.mods.filter(m => m !== "NF").join("")}</span>` : "")},
+      {k:"accuracy", h:"Accuracy", f:r => r.accuracy != null ? `<b>${pct(r.accuracy)}</b>` : `<span class="dim" title="${esc(r.error)}">${esc(r.skipped ? "skipped" : "no score")}</span>`},
+      {k:"teacher", h:"Teacher", f:r => pct(r.teacher)},
+      {k:"vs", h:"vs teacher", v:r => r.accuracy != null && r.teacher != null ? r.accuracy - r.teacher : null,
+        f:r => r.accuracy != null && r.teacher != null ? sgn((r.accuracy - r.teacher)*100) : "—",
+        cls:r => r.accuracy != null && r.teacher != null ? (r.accuracy >= r.teacher ? "pos" : "neg") : ""},
+      {k:"miss", h:"Miss", v:r => N(r).miss, f:r => N(r).miss ?? (r.statistics?.Miss ?? "—")},
+      {k:"ok", h:"100", v:r => N(r).ok, f:r => N(r).ok ?? "—"},
+      {k:"meh", h:"50", v:r => N(r).meh, f:r => N(r).meh ?? "—"},
+      {k:"tail", h:"Slider ends", v:r => N(r).tail_miss, f:r => N(r).tail_miss ?? "—"},
+      {k:"ur", h:"UR", v:r => N(r).ur, f:r => fmt(N(r).ur)},
+      {k:"combo", h:"combo", v:r => N(r).max_combo, f:r => N(r).max_combo ?? "—"},
+      {k:"step_hz", h:"Steps/s", f:r => fmt(r.step_hz, 0)},
+    ];
+    html = table(cols, sortRows(rfilter(RESULTS), cols), r => `data-no="${r.no}" class="${selPlay === r.no ? "sel" : ""}"`);
+  } else if (rtab === "maps") {
+    const rows = rfilter(RESULTS).filter(scored);
+    const models = [...new Set(rows.map(r => r.model_label))];
+    const byMap = {};
+    rows.forEach(r => { const m = byMap[r.path] ??= {title:r.title, stars:r.stars, teacher:r.teacher, path:r.path, by:{}}; (m.by[r.model_label] ??= []).push(r.accuracy); if (r.teacher != null) m.teacher = r.teacher; });
+    const maps = Object.values(byMap);
+    const cols = [
+      {k:"title", h:"Map", l:1, t:1, f:m => `<span title="${esc(m.title)}">${esc(m.title)}</span>`},
+      {k:"stars", h:"★", f:m => m.stars != null ? m.stars.toFixed(2) : "—"},
+      {k:"teacher", h:"Teacher", f:m => pct(m.teacher)},
+      ...models.map(md => ({k:"m:" + md, h:esc(md), v:m => mean(m.by[md] || []),
+        f:m => { const a = m.by[md]; if (!a) return '<span class="dim">—</span>'; const v = mean(a);
+          const d = m.teacher != null ? `<span class="${v >= m.teacher ? "pos" : "neg"}" style="font-size:11px"> ${sgn((v - m.teacher)*100,1)}</span>` : "";
+          return `${pct(v)}${d}<span class="dim" style="font-size:11px"> ×${a.length}</span>`; }})),
+    ];
+    html = table(cols, sortRows(maps, cols));
+  } else {
+    const rows = rfilter(RESULTS).filter(scored), by = {};
+    rows.forEach(r => (by[r.model_label] ??= []).push(r));
+    const ms = Object.entries(by).map(([label, rs]) => {
+      const withT = rs.filter(r => r.teacher != null);
+      return {label, n:rs.length, maps:new Set(rs.map(r => r.path)).size, acc:mean(rs.map(r => r.accuracy)),
+        vs:withT.length ? mean(withT.map(r => r.accuracy - r.teacher)) : null,
+        miss:mean(rs.map(r => r.numbers?.miss ?? 0)), tail:mean(rs.map(r => r.numbers?.tail_miss ?? 0)), ur:mean(rs.map(r => r.numbers?.ur).filter(x => x != null)),
+        last:rs[rs.length - 1].time};
+    });
+    const cols = [
+      {k:"label", h:"Model", l:1, f:m => esc(m.label)},
+      {k:"n", h:"Plays", f:m => m.n}, {k:"maps", h:"Maps", f:m => m.maps},
+      {k:"acc", h:"Mean accuracy", f:m => `<b>${pct(m.acc)}</b>`},
+      {k:"vs", h:"Mean vs teacher", f:m => m.vs != null ? sgn(m.vs*100) : "—", cls:m => m.vs == null ? "" : m.vs >= 0 ? "pos" : "neg"},
+      {k:"miss", h:"Misses / play", f:m => fmt(m.miss)}, {k:"tail", h:"Slider ends / play", f:m => fmt(m.tail)}, {k:"ur", h:"UR", f:m => fmt(m.ur)},
+      {k:"last", h:"Last play", l:1, f:m => esc((m.last || "").slice(5, 16))},
+    ];
+    html = table(cols, sortRows(ms, cols)) + `<div class="dim" style="padding:8px 10px;font-size:12px">When models played different maps, their mean accuracies do not compare: look at "Map × model" or "Mean vs teacher".</div>`;
+  }
+  const fresh = el._tab !== rtab || el._rows !== RESULTS.length;
+  const newest = el._rows !== undefined && RESULTS.length > el._rows && el._tab === rtab;
+  el.innerHTML = html;
+  if (el._tab !== rtab) el.firstElementChild?.animate(ENTER, {duration:220, easing:EASE});  // another tab
+  if (newest) {  // a play just ended: its row slides in
+    const top = Math.max(...RESULTS.map(r => r.no));
+    el.querySelector(`tr[data-no="${top}"]`)?.animate([{opacity:0, background:"rgba(255,111,168,.25)"}, {opacity:1, background:"rgba(255,111,168,.12)", offset:.4}, {opacity:1, background:"transparent"}], {duration:1400, easing:EASE});
+  }
+  el._tab = rtab; el._rows = RESULTS.length;
+}
+$("#results").addEventListener("click", e => {
+  const th = e.target.closest("th.sort");
+  if (th) { const k = th.dataset.k; rsort = {k, d: rsort.k === k ? -rsort.d : (k === "title" || k === "label" ? 1 : -1)}; renderResults(); return; }
+  const tr = e.target.closest("tr[data-no]"); if (tr) showPlay(+tr.dataset.no);
+});
+
+/* ---------------- one play ---------------- */
+async function showPlay(no){
+  selPlay = no; renderResults();
+  const box = $("#detail"); reveal(box, true);
+  const r = RESULTS.find(x => x.no === no);
+  $("#dtitle").textContent = `#${no} ${r?.title ?? ""}`;
+  $("#dbody").innerHTML = `<div class="empty">Loading…</div>`;
+  let d; try { d = await api("/api/play/" + no); } catch (e) { $("#dbody").innerHTML = `<div class="empty">${esc(e.message)}${r?.error ? ": " + esc(r.error) : ""}</div>`; return; }
+  const row = d.row, N = row.numbers || {};
+  const stat = (k, v, cls="") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+  const vs = row.accuracy != null && row.teacher != null ? row.accuracy - row.teacher : null;
+  $("#dbody").innerHTML = `
+    <div class="muted" style="font-size:12px">${esc(row.model_label)} · ${(row.mods || []).join("")} · ${esc(row.time)} · ${esc(row.group || "")}</div>
+    <div class="stats">
+      ${stat("Accuracy", pct(row.accuracy))}${stat("Teacher (simulator)", pct(row.teacher))}${stat("vs teacher", vs != null ? sgn(vs*100) : "—", vs == null ? "" : vs >= 0 ? "pos" : "neg")}
+      ${stat("Miss", N.miss ?? "—", "c-miss")}${stat("100 / 50", `${N.ok ?? "—"} / ${N.meh ?? "—"}`)}${stat("Slider ends / ticks", `${N.tail_miss ?? "—"} / ${N.tick_miss ?? "—"}`)}
+      ${stat("Misses: no click", N.no_click ?? "—")}${stat("Misses: cursor off the circle", N.off ?? "—")}${stat("Misses: on the circle", N.on ?? "—")}
+      ${stat("UR", fmt(N.ur))}${stat("Mean offset", N.mean_offset != null ? sgn(N.mean_offset,1) + " ms" : "—")}${stat("Max combo", N.max_combo ?? "—")}
+      ${stat("Steps / s", fmt(row.step_hz, 0))}${stat("Frame age", row.frame_age_ms != null ? fmt(row.frame_age_ms) + " ms" : "—")}${stat("Capture fps", fmt(row.capture_fps, 0))}
+    </div>
+    <div class="legend"><span style="--c:var(--great)">300</span><span style="--c:var(--ok)">100</span><span style="--c:var(--meh)">50</span><span style="--c:var(--miss)">Miss</span><span style="--c:var(--tail)">slider end / tick missed</span></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Hit error of each circle over time (ms, late is up)</div>
+    <canvas id="cScatter" height="200"></canvas>
+    <div class="muted" style="font-size:12px;margin-top:12px">Hit error distribution</div>
+    <canvas id="cHist" height="140"></canvas>`;
+  drawScatter($("#cScatter"), d.judgements); drawHist($("#cHist"), d.judgements);
+  box.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function setup(cv){ const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute("height"); cv.width = w*dpr; cv.height = h*dpr; cv.style.height = h + "px"; const g = cv.getContext("2d"); g.scale(dpr, dpr); return [g, w, h]; }
+function drawScatter(cv, js){
+  const [g, w, h] = setup(cv), pad = {l:36, r:8, t:8, b:18};
+  const heads = js.filter(j => j[1] === "HitCircle" || j[1] === "SliderHeadCircle");
+  const t0 = Math.min(...js.map(j => j[0])), t1 = Math.max(...js.map(j => j[0])) || t0 + 1;
+  const offs = heads.filter(j => j[2] !== "Miss" && j[3] != null).map(j => Math.abs(j[3]));
+  const lim = Math.max(30, Math.min(160, Math.ceil((offs.length ? Math.max(...offs) : 50) / 10) * 10));
+  const X = t => pad.l + (t - t0) / (t1 - t0) * (w - pad.l - pad.r), Y = o => pad.t + (1 - (o + lim) / (2*lim)) * (h - pad.t - pad.b);
+  g.font = "11px " + css("--mono"); g.fillStyle = css("--dim"); g.strokeStyle = css("--line"); g.lineWidth = 1;
+  for (const o of [-lim, -lim/2, 0, lim/2, lim]) { g.beginPath(); g.moveTo(pad.l, Y(o)); g.lineTo(w - pad.r, Y(o)); g.stroke(); g.fillText((o > 0 ? "+" : "") + o, 2, Y(o) + 4); }
+  for (let k = 0; k <= 5; k++) { const t = t0 + (t1 - t0) * k / 5; g.fillText(mmss(t), Math.min(w - 34, X(t) - 12), h - 4); }
+  const col = {Great:css("--great"), Ok:css("--ok"), Meh:css("--meh")};
+  for (const j of js) {   // misses: red bars over the whole height; dropped slider ends / ticks: short orange marks at the bottom
+    if ((j[1] === "HitCircle" || j[1] === "SliderHeadCircle" || j[1] === "Spinner") && j[2] === "Miss") { g.fillStyle = css("--miss") + "55"; g.fillRect(X(j[0]) - 1, pad.t, 2, h - pad.t - pad.b); }
+    else if ((j[1] === "SliderTailCircle" && j[2] !== "SliderTailHit") || ((j[1] === "SliderTick" || j[1] === "SliderRepeat") && j[2] === "LargeTickMiss")) { g.fillStyle = css("--tail"); g.fillRect(X(j[0]) - 1, h - pad.b - 8, 2, 8); }
+  }
+  for (const j of heads) if (j[2] !== "Miss" && j[3] != null) { g.fillStyle = col[j[2]] || css("--muted"); g.beginPath(); g.arc(X(j[0]), Y(Math.max(-lim, Math.min(lim, j[3]))), 2.2, 0, 7); g.fill(); }
+}
+function drawHist(cv, js){
+  const [g, w, h] = setup(cv), pad = {l:36, r:8, t:6, b:18};
+  const offs = js.filter(j => (j[1] === "HitCircle" || j[1] === "SliderHeadCircle") && j[2] !== "Miss" && j[3] != null).map(j => j[3]);
+  if (!offs.length) { g.fillStyle = css("--dim"); g.fillText("no circle was hit", pad.l, h/2); return; }
+  const lim = Math.max(30, Math.min(160, Math.ceil(Math.max(...offs.map(Math.abs)) / 10) * 10)), bw = 2, nb = Math.ceil(2*lim/bw);
+  const bins = new Array(nb).fill(0); offs.forEach(o => bins[Math.max(0, Math.min(nb-1, Math.floor((o + lim)/bw)))]++);
+  const top = Math.max(...bins), X = o => pad.l + (o + lim)/(2*lim)*(w - pad.l - pad.r);
+  g.font = "11px " + css("--mono"); g.fillStyle = css("--dim");
+  for (const o of [-lim, -lim/2, 0, lim/2, lim]) g.fillText((o > 0 ? "+" : "") + o, X(o) - 10, h - 4);
+  g.fillStyle = css("--great");
+  bins.forEach((c, i) => { const bh = c/top*(h - pad.t - pad.b); g.fillRect(X(-lim + i*bw) + .5, h - pad.b - bh, Math.max(1, (w - pad.l - pad.r)/nb - 1), bh); });
+  g.strokeStyle = css("--accent"); g.beginPath(); g.moveTo(X(0), pad.t); g.lineTo(X(0), h - pad.b); g.stroke();
+  const m = mean(offs); g.fillStyle = css("--muted"); g.fillText(`mean ${sgn(m,1)} ms · UR ${(Math.sqrt(mean(offs.map(o => (o - m)**2)))*10).toFixed(1)}`, pad.l + 4, pad.t + 10);
+}
+
+/* ---------------- start ---------------- */
+(async () => {
+  try { await loadModels(); await loadLib(); } catch (e) { toast("cannot read the map library: " + e.message); }
+  poll(); setInterval(poll, 800); setInterval(() => loadModels().catch(() => {}), 60000);
+  loadVolume(); setInterval(loadVolume, 5000); openLive();
+})();
+</script>
+</body>
+</html>
