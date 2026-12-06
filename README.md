@@ -1,7 +1,7 @@
 > [!IMPORTANT]
 > **Research code.** Everything here plays inside a simulator and submits no scores. Never use a bot on the official osu! servers: it breaks the rules and is unfair to other players. The code that played the real game is not published.
 
-![osu-rl: an RL teacher reads the beatmap, a vision student learns to play osu! from the screen alone](docs/banner.png)
+![osu-rl: a neural network that plays osu!, 99.10% accuracy on 14 unseen maps](docs/banner.png)
 
 # osu-rl
 
