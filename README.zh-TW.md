@@ -25,9 +25,9 @@
 
 ## 實際打譜
 
-最強的學生在 osu!lazer 裡只看畫面打 Levitator [Extreme]（8.36★、242 BPM）。它從沒練過這首，這一局打出 98.92%。完整的一局在[這裡](https://huggingface.co/SQL1024/osu-rl/blob/main/media/levitator-realgame.mp4)：
+最強的學生在 osu!lazer 裡只看畫面打 LIFE [Loneliness]（5.95★、172 BPM，ranked）。它從沒練過這首，這一局打出 100.00%（SS、全連）。右下角是學生當下那一刻的場面簡化重畫（譜面的狀態，不是它實際收到的 160×120 畫面）。完整的一局在[這裡](https://huggingface.co/SQL1024/osu-rl/blob/main/media/life-loneliness.mp4)：
 
-![視覺學生只看畫面，在 osu!lazer 裡打 Levitator Extreme](docs/realgame.gif)
+![視覺學生只看畫面，在 osu!lazer 裡打 LIFE Loneliness](docs/realgame.gif)
 
 老師在模擬器裡打 Renatus [Insane]（左），右邊是同一刻學生拿到的畫面：
 
