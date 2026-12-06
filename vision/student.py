@@ -414,7 +414,7 @@ def make_model(ckpt, device):
     """The student network a checkpoint (path or state dict) needs, with its weights, on device, in eval mode."""
     sd = torch.load(ckpt, map_location=device) if isinstance(ckpt, str) else ckpt
     when = sd["when.weight"].shape[0] if "when.weight" in sd else 0
-    model = Student(fovea=fovea_of(sd), when=when, arch=arch_of(sd)).to(device).to(memory_format=torch.channels_last)
+    model = Student("where.weight" in sd, fovea=fovea_of(sd), when=when, arch=arch_of(sd)).to(device).to(memory_format=torch.channels_last)
     model.load_state_dict(sd)
     use_frames(model.frame_steps)
     return model.eval()
