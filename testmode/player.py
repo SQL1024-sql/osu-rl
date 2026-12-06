@@ -103,6 +103,7 @@ class VisionPlayer:
         self.field = self.cap = self.box = None
         # the page's student view: set want_view and the next step leaves (input frame, cursor, keys held, click) here
         self.want_view, self.view = False, None
+        self.obs_view = None  # testmode.obs_view.View: the student's view for OBS, fed every step it wants one
 
     def _warm_up(self):
         with torch.no_grad(), S.autocast(self.dev):  # the first CUDA calls are slow
@@ -238,6 +239,8 @@ class VisionPlayer:
                 if self.want_view:  # copied only as often as the page shows it
                     self.want_view = False
                     self.view = (img[0, 0].mul(255).byte().cpu().numpy(), cur.copy(), held.copy(), bool(fire))
+                if self.obs_view is not None and self.obs_view.want():
+                    self.obs_view.put(img[0, 0].mul(255).byte().cpu().numpy(), cur, m, held, fire, game)
                 log.append((now, game, *cur, *m, c, h, fire, buttons, lat_ms, newest))
                 step += 1
                 nxt += dt

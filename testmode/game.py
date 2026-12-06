@@ -142,6 +142,8 @@ class Game:
         sc = S.scene(path)
         length = (sc.end.max() - min(0, sc.start.min())) / 1000
         self.say(f"playing {name} ({length:.0f} s)")
+        if self.player.obs_view is not None:
+            self.player.obs_view.set_map(path)
         result = self.player.play(self.clock, start_timeout=60, max_seconds=length + 30, stop=self.stop)
         if result is None:
             row["error"] = "the map did not start within 60 s"

@@ -265,7 +265,8 @@ class Teacher:
 class Tester:
     """The queue and the thread that plays it."""
 
-    def __init__(self, skin=None, sound=True):
+    def __init__(self, skin=None, sound=True, view=None):
+        self.view = view  # testmode.obs_view.View for OBS, or None
         self.skin, self.sound = skin, sound
         self.sound_pid = None  # the game process whose sound was last turned on and set
         self.mixer = Mixer()
@@ -588,6 +589,7 @@ class Tester:
             self.now["phase"] = "loading the model"
             self.say(f"loading the student {item['model_label']}")
             self.game = Game(item["model"], os.path.join(DIR, "plays"), skin=self.skin, say=self.say, **PLAYER)
+            self.game.player.obs_view = self.view
             self.game.stop = self.skip.is_set
         elif os.path.normpath(self.game.player.ckpt) != os.path.normpath(item["model"]):
             self.now["phase"] = "changing the model"
@@ -1008,6 +1010,10 @@ def main():
     p.add_argument("--skin", help="an .osk the game plays with (imported once); default: the student's skin "
                                   "(testmode/skin.py, built on start); 'current': whatever skin the game has")
     p.add_argument("--mute", action="store_true", help="leave the game's sound as it is in the Windows mixer")
+    p.add_argument("--obs-view", type=int, default=8770, metavar="PORT",
+                   help="the student's view for OBS at http://127.0.0.1:PORT/ (testmode/obs_view.py); 0: off")
+    p.add_argument("--obs-view-style", choices=["neuro", "input"], default="neuro",
+                   help="neuro: the map drawn plain from the game state; input: the frames the model got")
     a = p.parse_args()
     token = ""
     if a.host not in ("127.0.0.1", "localhost", "::1"):
@@ -1022,13 +1028,18 @@ def main():
     elif not os.path.exists(a.skin):
         raise SystemExit(f"no skin at {a.skin}")
     os.makedirs(DIR, exist_ok=True)
-    tester = Tester(skin=a.skin, sound=not a.mute)
+    view = None
+    if a.obs_view:  # up from the start, so an OBS source finds its page before the first map
+        from testmode.obs_view import View
+        view = View(a.obs_view, style=a.obs_view_style)
+    tester = Tester(skin=a.skin, sound=not a.mute, view=view)
     if tester.volume.get("level") is None:  # the first run: as loud as the game was
         tester.volume["level"] = game_volume() if game_volume() is not None else 0.3
         save_json(VOLUME, tester.volume)
     serve(tester, a.host, a.port, token)
     print(f"test mode on http://{'127.0.0.1' if a.host == '0.0.0.0' else a.host}:{a.port}/ "
-          f"({len(tester.lib)} maps, {len(models())} models, {len(tester.queue)} waiting, {len(tester.results)} plays so far)", flush=True)
+          f"({len(tester.lib)} maps, {len(models())} models, {len(tester.queue)} waiting, {len(tester.results)} plays so far)"
+          + (f"; the student's view for OBS on {view.url}" if view else ""), flush=True)
     try:
         tester.run()
     except KeyboardInterrupt:

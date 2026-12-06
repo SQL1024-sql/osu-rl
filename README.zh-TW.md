@@ -97,7 +97,7 @@ python -m state.play path/to/map.osu --out replay.osr
 | [`core/`](core/) | `.osu` 解析、slider 路徑、stacking、隨機譜；`.osr` 寫入 |
 | [`state/`](state/) | 老師：模擬器環境、PPO 訓練、挑 checkpoint、評估、lazer 驗證 |
 | [`vision/`](vision/) | 學生：CPU / GPU 畫面繪製、DAgger 訓練 |
-| [`testmode/`](testmode/) | 測試模式：在網頁上挑譜，讓學生在打過補丁的 lazer 裡離線打，即時看數據和每局分析；學生用的 skin |
+| [`testmode/`](testmode/) | 測試模式：在網頁上挑譜，讓學生在打過補丁的 lazer 裡離線打，即時看數據和每局分析；學生用的 skin；給 OBS 用的學生視角 |
 | [`tools/`](tools/) | 收集譜面、下載權重、橫幅和示範 GIF、訓練曲線、實驗排程 |
 | [`experiments/`](experiments/) | 每個假設一個設定檔，任何 seed 都能重跑 |
 | [`results/`](results/README.md) | 每次訓練的設定、測試結果、訓練曲線、lazer 判定過的 replay |

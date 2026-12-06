@@ -97,7 +97,7 @@ Training, evaluation, the vision student, checking the simulator against lazer, 
 | [`core/`](core/) | `.osu` parsing, slider paths, stacking, random maps; `.osr` writing |
 | [`state/`](state/) | The teacher: simulator environment, PPO training, checkpoint selection, evaluation, lazer verification |
 | [`vision/`](vision/) | The student: CPU/GPU frame rendering, DAgger training |
-| [`testmode/`](testmode/) | Test mode: a web page where a student plays maps in the patched lazer, offline, with live and per-play statistics; the student's skin |
+| [`testmode/`](testmode/) | Test mode: a web page where a student plays maps in the patched lazer, offline, with live and per-play statistics; the student's skin; the student's view for OBS |
 | [`tools/`](tools/) | Map collection, weight download, banner and demo GIF, training curves, run queue |
 | [`experiments/`](experiments/) | One config per hypothesis, rerunnable with any seed |
 | [`results/`](results/README.md) | Configs, test results, curves and lazer-checked replays of every run |

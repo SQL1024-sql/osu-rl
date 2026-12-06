@@ -174,11 +174,15 @@ What to expect:
 - **The students in `results/experiments/` were trained in the simulator only,** and they do much worse in the real game. For example, the best of them (`020-student`) scored 68% on a map where the strongest student scored 99.86–100%.
 - **The skin matters.** By default, test mode builds the student's own skin, "osu-rl student" ([`testmode/skin.py`](../testmode/skin.py)), and plays with it. That skin draws gameplay the way the simulator's renderer does ([docs/SIMULATOR.md](SIMULATOR.md#what-the-vision-renderer-imitates)): grey circles with a white rim, small light numbers, a thin spinner ring and a dot for the cursor. With it, the strongest student plays as well as with the study's own skin: 100.00% and 98.52% on two maps where it scored 99.86% and 97.36% with the study's skin. With lazer's default skin it plays far worse. `--skin other.osk` plays with another skin, and `--skin current` keeps whatever skin the game has. `python -m testmode.skin` writes the .osk alone (`runs/testmode/osu-rl student.osk`), if you want to open it in your own lazer.
 
+**Recording or streaming it with OBS:** test mode also serves the student's view for a corner of the video at http://127.0.0.1:8770/ ([`testmode/obs_view.py`](../testmode/obs_view.py)). In OBS, add a Browser source with that URL, 640 x 480, and drag it into a corner. By default it is the map drawn plain from the game state (white circles, grey approach circles, transparent black, so the game shows through); `--obs-view-style input` shows the frames the model actually got, with its moves and keys.
+
 Other options:
 
 | Option | What |
 |---|---|
 | `--port` | The page's port (default 8780) |
+| `--obs-view PORT` | The student's view for OBS (default 8770; 0: off) |
+| `--obs-view-style` | `neuro` (default): the map drawn plain from the game state; `input`: the model's own frames |
 | `--mute` | Leave the game's volume alone in the Windows mixer |
 | `--host 0.0.0.0` | Open the page from other devices on the network; needs `OSU_RL_TESTMODE_TOKEN` (16+ characters), and `?token=<it>` once in the address |
 
