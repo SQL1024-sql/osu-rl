@@ -25,9 +25,9 @@ English · [繁體中文](README.zh-TW.md)
 
 ## See it play
 
-The strongest student playing LIFE [Loneliness] (5.95★, 172 BPM, ranked) in osu!lazer, from the screen alone. It never trained on this map, and played it at 100.00% (SS, full combo). In the bottom right corner is a plain redraw of the playfield at the student's moment (the map as it stands, not its actual 160×120 input). The full play is [here](https://huggingface.co/SQL1024/osu-rl/blob/main/media/life-loneliness.mp4):
+The strongest student playing LIFE [Loneliness] (5.95★, 172 BPM, ranked) in osu!lazer, from the screen alone. It never trained on this map, and played it at 100.00% (SS, full combo). In the bottom right corner is a plain redraw of the playfield at the student's moment (the map as it stands, not its actual 160×120 input). Watch the full play with music [on YouTube](https://youtu.be/xtN1P6LRDNE) (a silent copy is [on Hugging Face](https://huggingface.co/SQL1024/osu-rl/blob/main/media/life-loneliness.mp4)):
 
-![The vision student playing LIFE Loneliness in osu!lazer from the screen alone](docs/realgame-life.gif)
+[![The vision student playing LIFE Loneliness in osu!lazer from the screen alone](docs/realgame-life.gif)](https://youtu.be/xtN1P6LRDNE)
 
 The teacher playing Renatus [Insane] in the simulator (left), next to the student's view at the same moment as test mode shows it for OBS (right; the student itself gets a 160×120 grayscale frame):
 
