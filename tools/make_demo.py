@@ -1,5 +1,5 @@
-"""Draws the README's demo GIF: the RL teacher playing a map in the simulator (left), next to the 160x120 frame the
-vision student is given at the same moment (right).
+"""Draws the README's demo GIF: the RL teacher playing a map in the simulator (left), next to the student's view as
+test mode shows it for OBS at the same moment (right: testmode/obs_view.py, the map drawn plain from the game state).
 
     python -m tools.make_demo maps/test/renatus_insane.osu --start 30 --seconds 8   # -> docs/demo.gif
 """
@@ -14,6 +14,7 @@ import vision.render as R
 from core.beatmap import parse_osu
 from state.env import OsuEnv, k_from_obs
 from state.play import run
+from testmode.obs_view import NeuroRenderer
 
 BIG = 0.9  # frame pixels per osu! pixel on the left (the student's frame is 0.25)
 BG, FG, MUTED, CURSOR, KEY = (12, 12, 16), (235, 235, 240), (140, 140, 150), (255, 102, 170), (90, 170, 255)
@@ -57,9 +58,9 @@ def main():
 
     with scale(BIG):
         big = R.Renderer(bm)
-    small = R.Renderer(bm)
+    small = NeuroRenderer(bm)  # test mode's view for OBS
     bw, bh = round(640 * BIG), round(480 * BIG)
-    sw, sh = 160 * 2, 120 * 2  # the student frame, shown 2x
+    sw, sh = 160 * 2, 120 * 2
     width, height = bw + sw + 48, bh
     f_title, f_text, f_small = font(20), font(16), font(13)
 
@@ -69,10 +70,11 @@ def main():
         t = t0 + n * 1000 / args.fps
         with scale(BIG):
             left = big.frame(t)
-        right = small.frame(t)
+        a = small.view(t, None, (sw, sh)).astype(np.float32)[..., None] / 255  # brightness = opacity, as in OBS
+        right = (255 * a + np.array(BG, np.float32) * (1 - a)).astype(np.uint8)
         img = Image.new("RGB", (width, height), BG)
         img.paste(Image.fromarray(left).convert("RGB"), (0, 0))
-        img.paste(Image.fromarray(right).convert("RGB").resize((sw, sh), Image.NEAREST), (bw + 24, 56))
+        img.paste(Image.fromarray(right), (bw + 24, 56))
         d = ImageDraw.Draw(img)
 
         def to_px(x, y):
@@ -86,18 +88,19 @@ def main():
         d.ellipse((cx - 7, cy - 7, cx + 7, cy + 7), fill=CURSOR)
 
         x0 = bw + 24
-        d.text((x0, 16), "what the vision student sees", font=f_text, fill=FG)
-        d.text((x0, 56 + sh + 8), "160 x 120 grayscale; it never reads the map file", font=f_small, fill=MUTED)
+        d.text((x0, 16), "the student's view (test mode, for OBS)", font=f_text, fill=FG)
+        d.text((x0, 56 + sh + 8), "the student itself gets 160 x 120 grayscale", font=f_small, fill=MUTED)
+        d.text((x0, 56 + sh + 22), "frames and never reads the map file", font=f_small, fill=MUTED)
         keys = frames[i][3]
         for k, on in enumerate(keys):
             bx = x0 + k * 56
-            d.rounded_rectangle((bx, 56 + sh + 40, bx + 46, 56 + sh + 72), 6, fill=KEY if on else (40, 40, 48))
-            d.text((bx + 13, 56 + sh + 46), f"K{k + 1}", font=f_text, fill=BG if on else MUTED)
+            d.rounded_rectangle((bx, 56 + sh + 44, bx + 46, 56 + sh + 74), 6, fill=KEY if on else (40, 40, 48))
+            d.text((bx + 13, 56 + sh + 49), f"K{k + 1}", font=f_text, fill=BG if on else MUTED)
         done = [s for _, jt, s in judged if jt <= t]
         so_far = sum(done) / (300 * len(done)) if done else 1.0
         miss = sum(1 for s in done if s == 0)
-        d.text((x0, 56 + sh + 92), f"teacher accuracy  {so_far:.2%}", font=f_text, fill=FG)
-        d.text((x0, 56 + sh + 114), f"misses  {miss}", font=f_text, fill=MUTED)
+        d.text((x0, 56 + sh + 94), f"teacher accuracy  {so_far:.2%}", font=f_text, fill=FG)
+        d.text((x0, 56 + sh + 115), f"misses  {miss}", font=f_text, fill=MUTED)
         d.text((12, 10), "RL teacher in the simulator (reads the map)", font=f_title, fill=FG)
         d.text((12, bh - 26), f"{bm.title}  ·  whole map {acc:.2%}", font=f_small, fill=MUTED)
         images.append(img.quantize(colors=64, method=Image.Quantize.MEDIANCUT))

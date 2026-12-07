@@ -29,9 +29,9 @@ The strongest student playing LIFE [Loneliness] (5.95★, 172 BPM, ranked) in os
 
 ![The vision student playing LIFE Loneliness in osu!lazer from the screen alone](docs/realgame.gif)
 
-The teacher playing Renatus [Insane] in the simulator (left), next to the frame the vision student is given at the same moment (right):
+The teacher playing Renatus [Insane] in the simulator (left), next to the student's view at the same moment as test mode shows it for OBS (right; the student itself gets a 160×120 grayscale frame):
 
-![The RL teacher playing in the simulator, next to the frame the vision student is given](docs/demo.gif)
+![The RL teacher playing in the simulator, next to the student's view](docs/demo.gif)
 
 ## How it works
 
