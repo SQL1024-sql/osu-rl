@@ -27,11 +27,11 @@
 
 最強的學生在 osu!lazer 裡只看畫面打 LIFE [Loneliness]（5.95★、172 BPM，ranked）。它從沒練過這首，這一局打出 100.00%（SS、全連）。右下角是學生當下那一刻的場面簡化重畫（譜面的狀態，不是它實際收到的 160×120 畫面）。完整的一局在[這裡](https://huggingface.co/SQL1024/osu-rl/blob/main/media/life-loneliness.mp4)：
 
-![視覺學生只看畫面，在 osu!lazer 裡打 LIFE Loneliness](docs/realgame.gif)
+![視覺學生只看畫面，在 osu!lazer 裡打 LIFE Loneliness](docs/realgame-life.gif)
 
 老師在模擬器裡打 Renatus [Insane]（左），右邊是同一刻的學生視角，跟測試模式給 OBS 的畫面一樣（學生實際收到的是 160×120 灰階畫面）：
 
-![RL 老師在模擬器裡打譜，旁邊是學生視角](docs/demo.gif)
+![RL 老師在模擬器裡打譜，旁邊是學生視角](docs/demo-view.gif)
 
 ## 做法
 

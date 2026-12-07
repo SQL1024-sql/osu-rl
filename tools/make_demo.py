@@ -1,7 +1,7 @@
 """Draws the README's demo GIF: the RL teacher playing a map in the simulator (left), next to the student's view as
 test mode shows it for OBS at the same moment (right: testmode/obs_view.py, the map drawn plain from the game state).
 
-    python -m tools.make_demo maps/test/renatus_insane.osu --start 30 --seconds 8   # -> docs/demo.gif
+    python -m tools.make_demo maps/test/renatus_insane.osu --start 30 --seconds 8   # -> docs/demo-view.gif
 """
 import argparse
 import contextlib
@@ -46,7 +46,7 @@ def main():
     p.add_argument("--start", type=float, default=30, help="seconds into the map")
     p.add_argument("--seconds", type=float, default=8)
     p.add_argument("--fps", type=int, default=25)
-    p.add_argument("--out", default="docs/demo.gif")
+    p.add_argument("--out", default="docs/demo-view.gif")
     args = p.parse_args()
 
     bm = parse_osu(args.map)
